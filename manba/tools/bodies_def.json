@@ -1,0 +1,226 @@
+{
+"temirov": {
+"height": 178,
+"weight": -0.25,
+"race": [
+0.6,
+0.4,
+0
+],
+"arm": 0.1,
+"face": {
+"head/head-square": 0.5,
+"chin/chin-width-incr": 0.5,
+"nose/nose-hump-incr": 0.4,
+"eyebrows/eyebrows-trans-down": 0.5,
+"cheek/cheek-bones-incr": 0.4
+},
+"muscle": 0.7
+},
+"rourke": {
+"height": 175,
+"weight": -0.35,
+"race": [
+0.75,
+0.25,
+0
+],
+"arm": 0.3,
+"face": {
+"head/head-oval": 0.6,
+"chin/chin-prominent-incr": 0.5,
+"nose/nose-point-up": 0.4,
+"cheek/cheek-bones-incr": 0.5,
+"forehead/forehead-scale-vert-incr": 0.3
+},
+"cut": 1.1,
+"muscle": 0.7
+},
+"ribeiro": {
+"height": 181,
+"weight": -0.5,
+"race": [
+0.6,
+0.4,
+0
+],
+"arm": 0.4,
+"face": {
+"head/head-rectangular": 0.5,
+"nose/nose-scale-horiz-incr": 0.3,
+"cheek/cheek-volume-decr": 0.6,
+"mouth/mouth-scale-horiz-incr": 0.4
+},
+"cut": 1.2,
+"muscle": 0.6
+},
+"arakawa": {
+"height": 177,
+"weight": -0.4,
+"race": [
+0.5,
+0.5,
+0
+],
+"arm": 0.2,
+"face": {
+"head/head-diamond": 0.5,
+"chin/chin-height-incr": 0.3,
+"cheek/cheek-bones-incr": 0.5
+},
+"muscle": 0.7
+},
+"kertiev": {
+"height": 185,
+"weight": -0.05,
+"race": [
+0.9,
+0.1,
+0
+],
+"arm": 0.1,
+"face": {
+"head/head-square": 0.8,
+"chin/chin-bones-incr": 0.7,
+"nose/nose-hump-incr": 0.7,
+"nose/nose-scale-depth-incr": 0.3,
+"eyebrows/eyebrows-trans-down": 0.7,
+"neck/neck-scale-horiz-incr": 0.5
+},
+"cut": 1.15,
+"muscle": 0.82
+},
+"halasz": {
+"height": 186,
+"weight": -0.2,
+"race": [
+1,
+0,
+0
+],
+"arm": 0.2,
+"face": {
+"head/head-rectangular": 0.7,
+"chin/chin-cleft-incr": 0.8,
+"nose/nose-curve-concave": 0.4,
+"chin/chin-width-incr": 0.4
+},
+"muscle": 0.82
+},
+"okoye": {
+"height": 191,
+"weight": -0.4,
+"race": [
+0,
+0,
+1
+],
+"arm": 0.7,
+"face": {
+"head/head-oval": 0.5,
+"cheek/cheek-bones-incr": 0.6,
+"forehead/forehead-scale-vert-incr": 0.3,
+"chin/chin-prominent-incr": 0.3
+},
+"cut": 1.25,
+"muscle": 0.82
+},
+"devidze": {
+"height": 181,
+"weight": 0.05,
+"race": [
+1,
+0,
+0
+],
+"arm": 0.0,
+"face": {
+"head/head-round": 0.4,
+"head/head-square": 0.4,
+"nose/nose-scale-depth-incr": 0.5,
+"nose/nose-hump-incr": 0.5,
+"neck/neck-scale-horiz-incr": 0.4
+}
+},
+"stone": {
+"height": 193,
+"weight": -0.05,
+"race": [
+0.15,
+0,
+0.85
+],
+"arm": 0.9,
+"face": {
+"head/head-rectangular": 0.6,
+"chin/chin-width-incr": 0.5,
+"forehead/forehead-nubian-incr": 0.3
+}
+},
+"moraes": {
+"height": 193,
+"weight": 0.05,
+"race": [
+0.5,
+0.4,
+0.1
+],
+"arm": 0.4,
+"face": {
+"head/head-square": 0.9,
+"chin/chin-bones-incr": 0.6,
+"eyebrows/eyebrows-trans-down": 0.6,
+"nose/nose-width2-incr": 0.5
+}
+},
+"grant": {
+"height": 196,
+"weight": 0.25,
+"race": [
+1,
+0,
+0
+],
+"arm": 0.2,
+"face": {
+"head/head-round": 0.4,
+"head/head-fat-incr": 0.2,
+"chin/chin-prominent-incr": 0.3,
+"nose/nose-point-width-incr": 0.5
+},
+"cut": 0.7
+},
+"polvonov": {
+"height": 190,
+"weight": 0.55,
+"race": [
+0.45,
+0.55,
+0
+],
+"arm": 0.0,
+"face": {
+"head/head-round": 0.6,
+"head/head-fat-incr": 0.35,
+"neck/neck-scale-horiz-incr": 0.8,
+"cheek/cheek-volume-incr": 0.4,
+"nose/nose-width1-incr": 0.4
+},
+"cut": 0.35
+},
+"hakam": {
+"height": 180,
+"weight": 0.1,
+"muscle": 0.4,
+"race": [
+1,
+0,
+0
+],
+"face": {
+"head/head-age-incr": 0.8,
+"head/head-oval": 0.5
+},
+"cut": 0
+}
+}

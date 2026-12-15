@@ -1,0 +1,53 @@
+import { Actor } from '../combat/actor'; import { Match } from '../combat/match'; import { MOVES, Zone } from '../combat/moves'; import { clamp, lerp, Rng } from '../core/math';
+export interface Level { name: string; react: number; def: number; counter: number; rate: number; grap: number; sub: number; read: number }
+export const LEVELS: Level[] = [
+  { name: 'Oson', react: 0.25, def: 0.16, counter: 0.12, rate: 0.46, grap: 0.12, sub: 0.50, read: 0 },
+  { name: 'Normal', react: 0.19, def: 0.34, counter: 0.30, rate: 0.66, grap: 0.28, sub: 0.64, read: 0.25 },
+  { name: 'Qiyin', react: 0.15, def: 0.50, counter: 0.5, rate: 0.82, grap: 0.45, sub: 0.75, read: 0.5 },
+  { name: 'Professional', react: 0.12, def: 0.64, counter: 0.68, rate: 0.95, grap: 0.60, sub: 0.84, read: 0.75 },
+  { name: 'Chempion', react: 0.10, def: 0.76, counter: 0.82, rate: 1.05, grap: 0.72, sub: 0.92, read: 1 },
+];
+/** Raqib miyasi: masofani o'qiydi, odatlarni eslab qoladi, charchasa ehtiyot bo'ladi, xatodan foydalanadi. */
+export class Brain {
+  private think = 0; private plan: string[] = []; private want = 1.3; private circ = 1; private circT = 0; private seen: unknown = null; private seenAt = 0; private handled = true; private mode: 'press' | 'out' | 'rest' | 'finish' = 'press'; private modeT = 0; private hab: Record<Zone, number> = { head: 1, body: 1, leg: 1 }; private tdSeen = 0; private shootSeen = false; private gThink = 0; private pressT = 0; private blockT = 0; private gBlock = 0;
+  constructor(public a: Actor, public m: Match, public L: Level, private rng: Rng) {}
+  update(dt: number) {
+    const a = this.a, o = a.opp, m = this.m; if (m.phase !== 'fight') { a.move.set(0, 0, 0); return; } if (m.g) { a.move.set(0, 0, 0); this.ground(dt); return; } if (a.state === 'stand') this.stand(dt); else a.move.set(0, 0, 0); void o;
+  }
+  private stand(dt: number) {
+    const a = this.a, o = a.opp, L = this.L, f = a.f.ai, r = this.rng, d = a.dist(); this.think -= dt; this.modeT -= dt; this.circT -= dt; this.blockT -= dt;
+    if (this.modeT <= 0) { this.modeT = r.range(2.5, 5.5); const hurt = a.rocked > 0 || a.head < 35; this.mode = o.rocked > 0 || o.daze > 45 ? 'finish' : hurt && r.chance(0.6) ? 'out' : a.stam < 28 ? 'rest' : r.chance(f.press * (0.5 + 0.5 * a.stam / a.stamMax)) ? 'press' : 'out'; }
+    if (o.rocked > 0.3 && this.mode !== 'finish' && r.chance(dt * 4)) { this.mode = 'finish'; this.modeT = 3; } if (a.stam < 16 && this.mode === 'press') { this.mode = 'rest'; this.modeT = 2.5; }
+    // --- himoya: yangi hujumni ko'rish va reaksiya
+    const s = this.m.shootT; if (s && s.by === o) { if (!this.shootSeen) { this.shootSeen = true; this.tdSeen++; this.handled = !r.chance(clamp(L.def * 0.75 + a.stat('kurash') * 0.25 + Math.min(0.2, this.tdSeen * 0.03) * L.read)); this.seenAt = a.time; } if (!this.handled && a.time - this.seenAt > L.react * 0.7) { this.handled = true; a.setBlock(null); this.m.sprawl(a); } } else this.shootSeen = false;
+    const A = o.act; if (A && !A.done && A !== this.seen && !s) { this.seen = A; this.seenAt = a.time; this.hab[A.zone] += 1; const tot = this.hab.head + this.hab.body + this.hab.leg; this.handled = !r.chance(clamp(L.def * (0.65 + 0.5 * a.stat('himoya')) + L.read * 0.25 * (this.hab[A.zone] / tot - 0.33) - (a.rocked > 0 ? 0.2 : 0) - a.tired * 0.12)); }
+    if (A && !A.done && !this.handled && a.time - this.seenAt > L.react * r.range(0.8, 1.15)) { this.handled = true; const reach = d < A.m.range[1] + 0.2; if (reach && (!a.act || a.act.done)) { const q = r.next(); if (A.zone === 'head' && A.m.kind === 'musht' && q < 0.35 + 0.2 * f.counter) { a.dodge(r.pick(['L', 'R', 'D'])); if (r.chance(L.counter * f.counter)) { this.plan = [r.pick(['cross', 'hookL', 'overhand', 'hookR'])]; this.think = 0.12; } } else if (d > 1.05 && q > 0.82) a.dashTo(a.rig.root.x - o.rig.root.x, a.rig.root.z - o.rig.root.z); else { a.setBlock(A.zone); this.blockT = r.range(0.28, 0.6); } } }
+    if (a.block && this.blockT <= 0 && !(A && !A.done && d < 1.5)) a.setBlock(null);
+    // --- masofa va yurish
+    const reach = (a.f.reach - 180) / 100; let want = f.range + reach * 0.6; if (this.mode === 'press') want -= 0.22; if (this.mode === 'finish') want = 0.95; if (this.mode === 'out') want += 0.35; if (this.mode === 'rest') want += 0.6; this.want = lerp(this.want, want, 1 - Math.exp(-3 * dt)); if (this.circT <= 0) { this.circT = r.range(1, 2.8); this.circ = r.chance(0.5) ? 1 : -1; if (r.chance(0.3)) this.circ *= 0.3; }
+    const dx = o.rig.root.x - a.rig.root.x, dz = o.rig.root.z - a.rig.root.z, l = Math.hypot(dx, dz) || 1, fx = dx / l, fz = dz / l; let fw = clamp((d - this.want) * 3.2, -1, 1); if (Math.abs(fw) < 0.18) fw = 0; const edge = Math.hypot(a.rig.root.x, a.rig.root.z); let ci = this.circ * (this.mode === 'finish' ? 0.15 : 0.5); let mx = fx * fw - fz * ci, mz = fz * fw + fx * ci; if (edge > 2.9 && this.mode !== 'finish') { mx -= a.rig.root.x / edge * 0.8; mz -= a.rig.root.z / edge * 0.8; } const ml = Math.hypot(mx, mz); const cap = this.mode === 'press' || this.mode === 'finish' ? 1 : 0.8; a.move.set(mx / Math.max(1, ml) * cap, 0, mz / Math.max(1, ml) * cap);
+    // --- yiqilgan raqib
+    if (o.state === 'down') { if (o.f.ai.td < 0.5 || a.stat('grappling') > 0.75) { if (this.m.downT > L.react + 0.2 && d < 1.3) this.m.pounce(a); else { a.move.set(fx, 0, fz); } } else { this.want = 1.8; } return; } if (o.state !== 'stand') return;
+    // --- hujum
+    if (this.think > 0) return; if (this.plan.length) { const n = this.plan[0], mv = MOVES[n]; if (!mv || d > mv.range[1] + 0.12) { this.plan = []; this.think = 0.1; return; } if (a.act ? true : a.canAct) { if (a.act && !a.canAct) { if (!a.act.buffered) { a.strike(n); this.plan.shift(); } this.think = 0.05; } else if (a.strike(n)) { this.plan.shift(); this.think = 0.04; } } return; }
+    if (!a.canAct || a.block) { this.think = 0.05; return; }
+    const open = o.act && !o.act.done ? 0.5 : 0, over = o.act && o.act.done; let p = L.rate * (this.mode === 'finish' ? 1.0 : this.mode === 'press' ? 0.78 : this.mode === 'out' ? 0.34 : 0.10) * (0.45 + 0.55 * a.stam / 100); if (over && d < 1.4 && r.chance(L.counter * f.counter)) p = 1; p -= open * 0.3; this.think = r.range(0.11, 0.28) / Math.sqrt(L.rate); if (!r.chance(p)) return;
+    // kurash
+    const tdW = f.td * (0.55 + (o.f.s.kurash < 80 ? 0.35 : 0)) * (a.stam > 30 ? 1 : 0.3) * (a.rnd.td > 0 || a.stats.tdA < 2 || a.stats.td / a.stats.tdA > 0.3 ? 1 : 0.5); if (d < 1.75 && d > 0.8 && r.chance(tdW * 0.20 * (over || open ? 1.7 : 1))) { if (this.m.takedown(a, r.chance(0.65) ? 'double' : 'single')) { this.think = 1; return; } } if (d < 0.95 && r.chance(f.td * 0.35 + (a.rocked > 0 ? 0.35 : 0) + (f.kick > 0.6 ? 0.04 : 0))) { if (this.m.clinch(a)) return; }
+    const zoneHole = (): Zone => { const w = { head: 1.25 + (o.block === 'head' ? -0.8 : 0) + (o.daze > 30 ? 0.8 : 0), body: 0.5 + (o.block === 'head' ? 0.9 : 0) + (100 - o.body) / 90, leg: 0.4 + (100 - o.legs) / 70 }; let x = r.next() * (Math.max(0.05, w.head) + w.body + w.leg); if ((x -= Math.max(0.05, w.head)) < 0) return 'head'; return (x -= w.body) < 0 ? 'body' : 'leg'; };
+    const z = zoneHole(); if (z === 'leg' || (d > 1.12 && r.chance(f.kick)) ) { const k = z === 'leg' ? (r.chance(0.65) ? 'lowR' : 'lowL') : z === 'head' && (o.tired > 0.4 || r.chance(0.35)) ? r.pick(['highR', 'highL']) : a.f.s.kik > 88 && r.chance(0.12) ? 'spin' : r.pick(['midR', 'midL', 'teep', 'midR']); if (d < MOVES[k].range[1] + 0.08 && d > MOVES[k].range[0]) { this.plan = [k]; if (k.startsWith('low') && r.chance(0.3)) this.plan = ['jab', 'cross', k]; return; } }
+    if (d < 0.8 && r.chance(0.35)) { this.plan = [r.pick(['elbow', 'knee', 'upperR', 'hookBL'])]; return; }
+    if (d < 1.5) { const C: string[][] = [['jab'], ['jab', 'cross'], ['jab', 'jab'], ['jab', 'cross', 'hookL'], ['cross', 'hookL'], ['jab', 'crossB'], ['hookBL', 'hookL'], ['jab', 'cross', 'lowR'], ['overhand'], ['cross', 'hookL', 'cross'], ['upperR', 'hookL'], ['jabB', 'overhand'], ['hookR', 'hookBL'], ['jab', 'cross', 'hookBL', 'hookL'], ['crossB', 'hookL']]; const long = f.combo * (this.mode === 'finish' ? 1.4 : 1); const c = C.filter(c => c.length <= 1 + Math.round(long * 2.4 * r.next() + 0.4) && MOVES[c[0]].range[1] + 0.1 > d && (z === 'body') === c.some(x => x.includes('B')) ); this.plan = c.length ? [...r.pick(c)] : ['jab']; }
+  }
+  private ground(dt: number) {
+    const a = this.a, o = a.opp, g = this.m.g!, L = this.L, r = this.rng, f = a.f; this.gThink -= dt; this.gBlock -= dt; const top = g.role(a) === 'top';
+    if (g.sub) { this.pressT -= dt; if (this.pressT <= 0) { this.pressT = r.range(0.62, 0.95) / (0.7 + 0.5 * L.rate); g.press(a, r.chance(L.sub * (0.72 + 0.28 * a.stam / 100)) ? r.range(0.75, 1) : -0.5); } return; }
+    if (g.tr && g.tr.by !== a) { if (g.tr !== this.seen) { this.seen = g.tr; this.handled = !r.chance(L.grap * (0.55 + 0.5 * a.stat('grappling'))); } if (!this.handled && g.tr.t / g.tr.d.t > 0.3) { this.handled = true; g.defend(a); } return; }
+    const inc = g.strikes.find(s => s.by === o && !s.done); if (inc && inc !== this.seen && !top) { this.seen = inc; if (r.chance(L.def * 0.95)) { g.block(a, inc.zone); this.gBlock = r.range(0.4, 1.2); } } if (this.gBlock <= 0) g.block(a, null);
+    if (this.gThink > 0 || g.seq) return; this.gThink = r.range(0.22, 0.6) / L.rate; const standUp = f.ai.td < 0.2, wr = a.stat('grappling') - o.stat('grappling');
+    if (!g.busy(a)) { const subs = g.subOptions(a); if (subs.length && a.stam > 25 && r.chance((g.pos === 'back' ? 0.10 : 0.035) * (f.style === 'bjj' ? 2.2 : 1) * (0.7 + (a.stat('grappling') - 0.6)) + (o.daze > 35 ? 0.1 : 0) + o.tired * 0.05)) { if (g.attempt(a, 'sub')) return; }
+      if (top) { if (g.ground && standUp && g.pos !== 'mount' && g.pos !== 'back' && r.chance(0.22)) { if (g.attempt(a, 'up')) return; } if (r.chance((g.pos === 'mount' ? 0.03 : g.pos === 'back' ? 0.02 : 0.22) + wr * 0.2)) { if (g.attempt(a, 'adv')) return; } }
+      else { if (!g.ground) { if (r.chance(standUp ? 0.35 : 0.16)) { if (g.attempt(a, r.chance(0.6) ? 'esc' : 'adv')) return; } } else if (r.chance(0.36 * L.rate + (g.pos === 'mount' || g.pos === 'back' ? 0.15 : 0))) { const k = standUp || r.chance(0.45) ? 'up' : r.chance(0.65) ? 'esc' : 'adv'; if (g.attempt(a, k) || g.attempt(a, 'up')) return; } } }
+    if (r.chance(top ? 0.55 * L.rate : 0.25) && a.stam > 14) { const z: Zone = g.guardOf.get(o) === 'head' ? 'body' : r.chance(0.72) ? 'head' : 'body'; const k = !g.ground ? r.pick(['musht', 'tizza', 'musht', 'tirsak'] as const) : g.pos === 'side' && r.chance(0.35) ? 'tizza' : r.chance(0.28) ? 'tirsak' : 'musht'; g.strike(a, k, r.chance(0.5) ? 'L' : 'R', k === 'tizza' && !g.ground ? 'body' : z); }
+  }
+}

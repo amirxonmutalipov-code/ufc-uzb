@@ -3,7 +3,7 @@ export type CamMode = 'standart' | 'kino' | 'yaqin'; export const CAMS: CamMode[
 const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
 /** Kamera: jangchilarni doim ko'rib turadi, hamma o'tish silliq */
 export class CameraRig {
-  cam = new T.PerspectiveCamera(34, 1, .08, 80); mode: CamMode = 'standart'; ang = Math.PI / 2; private pos = new T.Vector3(0, 2, 6); private tgt = new T.Vector3(0, 1, 0); shake = 0; private t = 0; orbit = 0; shakeOn = true; private fov = 34;
+  cam = new T.PerspectiveCamera(34, 1, .08, 80); mode: CamMode = 'standart'; ang = Math.PI / 2; private pos = new T.Vector3(0, 2, 6); private tgt = new T.Vector3(0, 1, 0); shake = 0; private t = 0; orbit = 0; shakeOn = true; far = 1; private fov = 34;
   snap() { this.cam.position.copy(this.pos); }
   /** A = o'yinchi (ekranda chapda) */
   follow(dt: number, A: T.Vector3, B: T.Vector3, hA: T.Vector3, hB: T.Vector3, ground: boolean, hard = false) {
@@ -13,7 +13,7 @@ export class CameraRig {
     else if (this.mode === 'kino') { an += Math.sin(this.t * .13) * .9; dist = 4.4 + clamp(d - 1, 0, 4) * .7; h = .75 + .5 * Math.sin(this.t * .21) + .3; ty = ground ? .4 : 1.05; fov = 32; if (ground) h = .9; }
     else { an += .62; dist = 3.0 + clamp(d - 1, 0, 4) * .7; h = 1.65; ty = 1.18; fov = 36; if (ground) { h = 1.5; ty = .4; dist = 2.8; } }
     an += Math.sin(this.t * .37) * .035; h += Math.sin(this.t * .9) * .012 + Math.sin(this.t * 1.7) * .006; // operator qo'lidagi kamera
-    b.set(mid.x + Math.sin(an) * dist, h, mid.z + Math.cos(an) * dist); c.set(mid.x, ty * .65 + mid.y * .35, mid.z); this.go(dt, b, c, fov, hard ? 99 : 4.2);
+    dist *= this.far; b.set(mid.x + Math.sin(an) * dist, h, mid.z + Math.cos(an) * dist); c.set(mid.x, ty * .65 + mid.y * .35, mid.z); this.go(dt, b, c, fov, hard ? 99 : 4.2);
   }
   go(dt: number, p: T.Vector3, t: T.Vector3, fov: number, k: number) {
     for (const x of ['x', 'y', 'z'] as const) { this.pos[x] = damp(this.pos[x], p[x], k, dt); this.tgt[x] = damp(this.tgt[x], t[x], k * 1.5, dt); } this.fov = damp(this.fov, fov * (this.cam.aspect < 1.4 ? 1.4 / this.cam.aspect : 1), k, dt); this.shake = Math.max(0, this.shake - dt * 3.2); const s = this.shakeOn ? this.shake * this.shake * .05 : 0; this.cam.position.copy(this.pos); this.cam.position.x += (Math.random() - .5) * s; this.cam.position.y += (Math.random() - .5) * s; this.cam.fov = this.fov; this.cam.lookAt(this.tgt); this.cam.updateProjectionMatrix();

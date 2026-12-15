@@ -1,6 +1,6 @@
 # Temir Qafas MMA
 
-Brauzerda ishlaydigan 3D MMA jang o'yini. `index.html` faylini Chrome yoki Edge'da oching, o'rnatish kerak emas.
+Brauzerda ishlaydigan 3D MMA jang o'yini. Kompyuterda ham, telefonda ham ishlaydi. `index.html` faylini brauzerda oching, o'rnatish kerak emas.
 
 ## Rejimlar
 - **Tez jang:** 12 jangchi, 5 daraja, 3 yoki 5 raund.
@@ -21,6 +21,8 @@ Karyera, turnir va chempionlik rejimlari hali yo'q.
 | Z, X, C | Egilib qochish |
 | T, R | Takedown, klinch yoki submission |
 | V, Esc | Kamera, pauza |
+
+Telefonda ekran yonbosh turadi: chapda joystik, o'ngda zarba tugmalari.
 
 ## Papkalar
 - `index.html`: tayyor o'yin (bitta fayl).

@@ -19,7 +19,7 @@ export interface SubState { id: SubId; att: Actor; def: Actor; lock: number; esc
 interface GStrike { by: Actor; hand: 'handL' | 'handR'; t: number; dur: number; kind: 'musht' | 'tirsak' | 'tizza'; zone: Zone; done: boolean; p0: Vector3; tgt: Vector3 }
 const v = new Vector3(), w = new Vector3();
 export class Grapple {
-  root = new Vector3(); yaw = 0; s = 1; pos: PosId; t = 0; tr: { d: Tr; by: Actor; t: number; ok: boolean; counter: boolean; decided: boolean } | null = null; sub: SubState | null = null; strikes: GStrike[] = []; cd = new Map<Actor, number>(); scd = new Map<Actor, number>(); guardOf = new Map<Actor, Zone | null>(); idle = 0; over = false; seq: { to: PosId; t: number } | null = null; msg: (s: string, by: Actor) => void = () => {}; events: (h: HitInfo) => void = () => {}; blend = 0; control = 0.5; private posture = new Map<Actor, number>();
+  root = new Vector3(); yaw = 0; s = 1; pos: PosId; t = 0; tr: { d: Tr; by: Actor; t: number; ok: boolean; counter: boolean; decided: boolean } | null = null; sub: SubState | null = null; strikes: GStrike[] = []; cd = new Map<Actor, number>(); scd = new Map<Actor, number>(); guardOf = new Map<Actor, Zone | null>(); idle = 0; over = false; wide = false; seq: { to: PosId; t: number } | null = null; msg: (s: string, by: Actor) => void = () => {}; events: (h: HitInfo) => void = () => {}; blend = 0; control = 0.5; private posture = new Map<Actor, number>();
   constructor(public top: Actor, public bot: Actor, pos: PosId, yaw: number, at: Vector3, private rng: Rng) {
     this.pos = pos; this.yaw = yaw; this.root.copy(at); for (const a of [top, bot]) { a.cancel(); a.crossfade(0.28); a.reroot(at.x, at.z, yaw); a.setState('grapple'); a.block = null; a.rag = null; this.cd.set(a, 0.5); this.scd.set(a, 0.4); this.guardOf.set(a, null); this.posture.set(a, 0); } this.s = (top.rig.s + bot.rig.s) / 2; this.goals();
   }
@@ -53,7 +53,7 @@ export class Grapple {
   private newZone() { const s = this.sub!; s.zone = this.rng.range(0.2, 0.8); }
   /** submission mini-o'yini: belgi zonada bo'lganda bosish */
   press(a: Actor, quality?: number) {
-    const s = this.sub; if (!s || s.done) return; const q = quality ?? (Math.abs(s.mark - s.zone) < s.zw / 2 ? 1 : -0.5); const att = a === s.att, me = a.stat('grappling'), op = this.other(a).stat('grappling'); const k = (11 + 9 * me - 5 * op) * (0.55 + 0.45 * a.stam / 100); if (q > 0) { if (att) { s.lock += k * 0.74 * q; s.esc = Math.max(0, s.esc - 3); } else { s.esc += k * 1.12 * q; s.lock = Math.max(5, s.lock - 3); } a.useStam(1.6); if (quality === undefined) this.newZone(); } else { if (att) s.lock = Math.max(4, s.lock - 4); else s.esc = Math.max(0, s.esc - 4); a.useStam(1); }
+    const s = this.sub; if (!s || s.done) return; const q = quality ?? (Math.abs(s.mark - s.zone) < s.zw / 2 ? 1 : -0.5); const att = a === s.att, me = a.stat('grappling'), op = this.other(a).stat('grappling'); const k = (11 + 9 * me - 5 * op) * (0.55 + 0.45 * a.stam / 100); if (q > 0) { if (att) { s.lock += k * 0.74 * q * (1.05 - 0.38 * s.def.stam / 100); s.esc = Math.max(0, s.esc - 3); } else { s.esc += k * 1.12 * q; s.lock = Math.max(5, s.lock - 3); } a.useStam(1.6); if (quality === undefined) this.newZone(); } else { if (att) s.lock = Math.max(4, s.lock - 4); else s.esc = Math.max(0, s.esc - 4); a.useStam(1); }
     s.last = q > 0 ? 'ok' : 'miss'; s.lastT = s.t;
   }
   update(dt: number) {
@@ -82,7 +82,7 @@ export class Grapple {
   }
   landing(a: Actor, d: Actor): PosId { const k = a.stat('kurash') - d.stat('grappling') * 0.8 + this.rng.range(-0.15, 0.25); return k > 0.28 ? 'side' : k > 0.16 ? 'half' : 'guard'; }
   private runSub(dt: number) {
-    const s = this.sub!; if (s.done) return; s.t += dt; s.mark += s.dir * dt * (0.85 + s.t * 0.03); if (s.mark > 1) { s.mark = 1; s.dir = -1; } if (s.mark < 0) { s.mark = 0; s.dir = 1; } s.zw = 0.2; s.lock -= dt * 1.0; s.esc += dt * (1.2 + s.def.stat('grappling')); s.att.stam = Math.max(0, s.att.stam - dt * 2.2); s.def.stam = Math.max(0, s.def.stam - dt * 1.6);
+    const s = this.sub!; if (s.done) return; s.t += dt; s.mark += s.dir * dt * (0.85 + s.t * 0.03); if (s.mark > 1) { s.mark = 1; s.dir = -1; } if (s.mark < 0) { s.mark = 0; s.dir = 1; } s.zw = this.wide ? 0.32 : 0.2; s.lock -= dt * 1.0; s.esc += dt * (1.2 + s.def.stat('grappling')); s.att.stam = Math.max(0, s.att.stam - dt * 2.2); s.def.stam = Math.max(0, s.def.stam - dt * 1.6);
     if (s.lock >= 100) { s.done = 'tap'; this.msg("Taslim!", s.att); } else if (s.esc >= 100 || s.lock <= 0) { s.done = 'esc'; const at = s.att, df = s.def; this.msg("Qutuldi!", df); this.sub = null; if (this.pos === 'guilS') { this.over = true; } else if (this.pos === 'armbar') this.set('guard', false); else if (this.pos === 'triangle') this.set('guard'); else if (s.id === 'rnc') this.set('turtle'); this.cd.set(at, 1.8); this.cd.set(df, 0.5); }
   }
   private runStrikes(dt: number) {

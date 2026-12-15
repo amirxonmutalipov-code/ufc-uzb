@@ -13,7 +13,7 @@ export class Actor {
   state: State = 'stand'; st = 0; // holatda o'tgan vaqt
   mv = new Vector3(); move = new Vector3(); // tezlik, buyruq (dunyo, -1..1)
   opp!: Actor; act: Act | null = null; block: Zone | null = null; blockT = 0; parryT = -9; slip = 0; slipT = 0; duck = 0; dash = 0; dashCd = 0; counterT = -9; stun = 0; time = 0;
-  stam = 100; stamMax = 100; head = 100; body = 100; legs = 100; daze = 0; bodyDaze = 0; rocked = 0; balance = 1; unans = 0; knock = 0; cut = 0; swell = 0; heat = 0; breath = 0;
+  stam = 100; stamMax = 100; head = 100; body = 100; legs = 100; daze = 0; bodyDaze = 0; rocked = 0; balance = 1; unans = 0; knock = 0; toughT = -9; cut = 0; swell = 0; heat = 0; breath = 0;
   foot: Record<'L' | 'R', { p: Vector3; a: Vector3; b: Vector3; t: number; d: number; yaw: number }>; rag: Ragdoll | null = null; private snap: { p: Vector3[]; q: Quaternion[] } | null = null; private snapT = 0; private snapD = 0.3; private hist: Vector3[] = []; faceUp = true; koPending = false; riseFrom: Pose = KNEEL; readonly south: boolean; human = false; combo = 0; lastStrike = -9;
   stats = { thrown: 0, landed: 0, sig: 0, head: 0, body: 0, leg: 0, td: 0, tdA: 0, kd: 0, ctrl: 0, sub: 0, dmg: 0 }; rnd = { dmg: 0, ctrl: 0, kd: 0, td: 0, sub: 0 }; fouls = 0; deducted = 0; events: ((h: HitInfo) => void) | null = null; onFoot: (() => void) | null = null;
   constructor(public f: Fighter, public rng: Rng, bodyId = f.id) {
@@ -128,11 +128,11 @@ export class Actor {
   }
   /** zarar va javob harakati */
   take(h: HitInfo) {
-    const d = h.dmg, by = h.by; const g = this.state === 'grapple'; by.stats.dmg += d; by.rnd.dmg += d; const def = 1.16 - 0.3 * this.stat('himoya');
-    if (h.zone === 'head') { this.head = Math.max(0, this.head - d * 0.52 * def); this.daze += d * (1.75 - 0.85 * this.stat('jag')) * (1 + (100 - this.head) / 130) * (this.stam < 20 ? 1.25 : 1) * (g ? 0.7 : 1); if (!h.blocked && d > 4) { this.swell = Math.min(1, this.swell + d * 0.010); if (this.rng.chance(h.kind === 'tirsak' ? 0.15 : d * 0.0045)) { this.cut = Math.min(1, this.cut + 0.12 + d * 0.012); h.crit = true; } } }
-    else if (h.zone === 'body') { this.body = Math.max(0, this.body - d * 0.75 * def); this.stam = Math.max(0, this.stam - d * 0.9); this.stamMax = Math.max(30, this.stamMax - d * 0.26); this.bodyDaze += d * (1 + (100 - this.body) / 75) * (this.stam < 25 ? 1.3 : 1); }
-    else { this.legs = Math.max(0, this.legs - d * 0.95); this.balance = Math.max(0.2, this.balance - d * 0.05); }
-    if (!h.blocked) this.unans += d;
+    const d = h.dmg, by = h.by; const g = this.state === 'grapple'; by.stats.dmg += d; by.rnd.dmg += d; const def = (1.16 - 0.3 * this.stat('himoya')) * 0.6 * (this.time < this.toughT ? 0.55 : 1);
+    if (h.zone === 'head') { this.head = Math.max(0, this.head - d * 0.52 * def); this.daze += (this.time < this.toughT ? 0.5 : 0.72) * d * (1.75 - 0.85 * this.stat('jag')) * (1 + (100 - this.head) / 130) * (this.stam < 20 ? 1.25 : 1) * (g ? 0.7 : 1); if (!h.blocked && d > 4) { this.swell = Math.min(1, this.swell + d * 0.010); if (this.rng.chance(h.kind === 'tirsak' ? 0.15 : d * 0.0045)) { this.cut = Math.min(1, this.cut + 0.12 + d * 0.012); h.crit = true; } } }
+    else if (h.zone === 'body') { this.body = Math.max(0, this.body - d * 0.85 * def); this.stam = Math.max(0, this.stam - d * 0.9); this.stamMax = Math.max(30, this.stamMax - d * 0.26); this.bodyDaze += 0.7 * d * (1 + (100 - this.body) / 75) * (this.stam < 25 ? 1.3 : 1); }
+    else { this.legs = Math.max(0, this.legs - d * 0.95 * 0.6); this.balance = Math.max(0.2, this.balance - d * 0.05); }
+    if (!h.blocked) this.unans += d * 0.62;
     const s = Math.sin(this.rig.yaw), c = Math.cos(this.rig.yaw), lx = h.dir.x * c - h.dir.z * s, lz = h.dir.x * s + h.dir.z * c, I = clamp(0.16 + d / 7.5, 0.1, 2.4) * (h.blocked ? 0.7 : 1) * (80 / this.f.kg) ** 0.5;
     const R = this.rv; if (h.zone === 'head') { R[P.head] += (lx * 9 + (h.pos.x - this.rig.j.headC.x) * 0) * I; R[P.head + 1] -= (-lz * 8.5 - h.dir.y * -9) * -I * -1; R[P.head + 1] += lz * 2 * I; R[P.head + 2] -= lx * 7 * I; R[P.chest + 1] += lz * 2.6 * I; R[P.chest] += lx * 2.6 * I; R[P.hip + 2] += lz * 0.7 * I; R[P.hip] += lx * 0.6 * I; }
     else if (h.zone === 'body') { R[P.chest + 1] += 6.0 * I; R[P.chest + 2] -= lx * 5 * I; R[P.hip + 2] += lz * 1.5 * I; R[P.hip] += lx * 1.2 * I; R[P.head + 1] += 2.5 * I; R[P.hip + 1] -= 0.8 * I; }

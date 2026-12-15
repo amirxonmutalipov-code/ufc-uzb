@@ -16,6 +16,6 @@ export class CameraRig {
     dist *= this.far; b.set(mid.x + Math.sin(an) * dist, h, mid.z + Math.cos(an) * dist); c.set(mid.x, ty * .65 + mid.y * .35, mid.z); this.go(dt, b, c, fov, hard ? 99 : 4.2);
   }
   go(dt: number, p: T.Vector3, t: T.Vector3, fov: number, k: number) {
-    for (const x of ['x', 'y', 'z'] as const) { this.pos[x] = damp(this.pos[x], p[x], k, dt); this.tgt[x] = damp(this.tgt[x], t[x], k * 1.5, dt); } this.fov = damp(this.fov, fov * (this.cam.aspect < 1.4 ? 1.4 / this.cam.aspect : 1), k, dt); this.shake = Math.max(0, this.shake - dt * 3.2); const s = this.shakeOn ? this.shake * this.shake * .05 : 0; this.cam.position.copy(this.pos); this.cam.position.x += (Math.random() - .5) * s; this.cam.position.y += (Math.random() - .5) * s; this.cam.fov = this.fov; this.cam.lookAt(this.tgt); this.cam.updateProjectionMatrix();
+    for (const x of ['x', 'y', 'z'] as const) { this.pos[x] = damp(this.pos[x], p[x], k, dt); this.tgt[x] = damp(this.tgt[x], t[x], k * 1.5, dt); } this.fov = damp(this.fov, fov * (this.cam.aspect < 1.4 ? Math.min(1.55, 1.4 / this.cam.aspect) : 1), k, dt); this.shake = Math.max(0, this.shake - dt * 3.2); const s = this.shakeOn ? this.shake * this.shake * .05 : 0; this.cam.position.copy(this.pos); this.cam.position.x += (Math.random() - .5) * s; this.cam.position.y += (Math.random() - .5) * s; this.cam.fov = this.fov; this.cam.lookAt(this.tgt); this.cam.updateProjectionMatrix();
   }
 }

@@ -22,7 +22,7 @@ Karyera, turnir va chempionlik rejimlari hali yo'q.
 | T, R | Takedown, klinch yoki submission |
 | V, Esc | Kamera, pauza |
 
-Telefonda ekran yonbosh turadi: chapda joystik, o'ngda zarba tugmalari.
+Telefonda ekran doim yonbosh: chapda joystik, o'ngda Musht, Tepki, Himoya va Kurash tugmalari. Musht yoki Tepki ustida tepaga yoki pastga surilsa, zarba joyi o'zgaradi.
 
 ## Papkalar
 - `index.html`: tayyor o'yin (bitta fayl).

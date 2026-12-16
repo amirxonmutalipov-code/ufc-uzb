@@ -20,7 +20,7 @@ export class Match {
   sprawl(a: Actor) { const s = this.shootT; if (s && s.by !== a && a.state === 'stand' && a.stun <= 0 && s.by.st > 0.06) { a.cancel(); a.setState('sprawl'); a.useStam(4); return true; } return false; }
   /** yiqilgan raqibning ustiga tushish */
   pounce(a: Actor) { const o = a.opp; if (this.g || o.state !== 'down' || a.state !== 'stand' || a.dist() > 1.35) return false; const y = o.rig.yaw; const p = new Vector3().copy(o.rig.root); if (o.faceUp) this.begin(new Grapple(a, o, 'guard', y, p, this.rng)); else this.begin(new Grapple(a, o, 'turtle', wrapPi(y + Math.PI), p, this.rng)); this.downT = 0; return true; }
-  private begin(g: Grapple) { this.g = g; g.msg = (s, by) => this.msg(s, by); g.events = h => this.onHit(h); }
+  private begin(g: Grapple) { this.g = g; g.human = this.A.human ? this.A : null; g.wide = this.A.human; g.msg = (s, by) => this.msg(s, by); g.events = h => this.onHit(h); }
   private enter(a: Actor, pos: PosId) { const o = a.opp; const m = v.copy(a.rig.root).add(o.rig.root).multiplyScalar(0.5); const yaw = Math.atan2(a.rig.root.x - o.rig.root.x, a.rig.root.z - o.rig.root.z); this.begin(new Grapple(a, o, pos, yaw, m.clone(), this.rng)); return this.g!; }
   private onHit(h: HitInfo) {
     this.ev.push({ t: 'hit', h }); const o = h.to; if (this.o.practice && (o.head < 25 || o.body < 25 || o.legs < 25)) { o.head = Math.max(o.head, 60); o.body = Math.max(o.body, 60); o.legs = Math.max(o.legs, 60); }
@@ -77,7 +77,7 @@ export class Match {
   private runGrapple(dt: number) {
     const g = this.g!; if (g.sub?.done === 'tap') { this.end(g.sub.att, 'Taslim', { rnc: "Orqadan bo'g'ish", guillotine: 'Gilyotina', armbar: 'Armbar', triangle: 'Uchburchak', kimura: 'Kimura', americana: 'Amerikana' }[g.sub.id]); return; } if (g.over) { this.unclinch(); return; }
     if (g.pos === 'clinch' && g.t > 0.5 && !g.tr && this.nearFence(g.bot)) { const t = g.top; const root = g.root; void root; for (const a of [g.top, g.bot]) { a.rig.root.copy(g.root); } const dirA = t.rig.j.hips.clone(), dirB = g.bot.rig.j.hips.clone(); t.reroot(dirA.x, dirA.z, t.rig.yaw); g.bot.reroot(dirB.x, dirB.z, g.bot.rig.yaw); this.cage(t); return; }
-    if (g.idle > (g.ground ? 7 : 6) && !g.tr && !g.sub && this.phase === 'fight' && !this.o.practice) { this.msg(g.ground ? "Hakam: tik turing!" : 'Hakam: ajraling!', undefined, true); this.unclinch(); } void dt;
+    if (g.idle > (g.human ? 11 : g.ground ? 7 : 6) && !g.tr && !g.sub && this.phase === 'fight' && !this.o.practice) { this.msg(g.ground ? "Hakam: tik turing!" : 'Hakam: ajraling!', undefined, true); this.unclinch(); } void dt;
   }
   unclinch(ref = false) {
     const g = this.g!; g.release(); const gr = g.ground; this.g = null; const T = g.top, B = g.bot; const hT = T.rig.j.hips.clone(), hB = B.rig.j.hips.clone(); let dir = v.copy(hT).sub(hB).setY(0); if (dir.length() < 0.15) dir.set(Math.sin(g.yaw), 0, Math.cos(g.yaw)); dir.normalize(); const dd = dir.clone(); if (gr) dd.set(Math.sin(g.yaw), 0, Math.cos(g.yaw));

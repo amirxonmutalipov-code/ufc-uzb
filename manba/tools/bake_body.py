@@ -47,7 +47,7 @@ def body(b):
         elif os.path.exists(D+'targets/'+k.replace('/','/l-')+'.target'): P+=w*sym(k)
         else: print('YOQ',k)
     bs=b.get('base',1);P+=bs*(.35*sym('armslegs/upperarm-shoulder-muscle-incr')+.3*T('torso/torso-muscle-dorsi-incr')+.25*T('torso/torso-muscle-pectoral-incr'))
-    P+=.45*(T('expression/units/caucasian/eye-left-opened-up')+T('expression/units/caucasian/eye-right-opened-up'))
+    P+=.22*(T('expression/units/caucasian/eye-left-opened-up')+T('expression/units/caucasian/eye-right-opened-up'))
     ar=b.get('arm',0);P+=abs(ar)*(sym('armslegs/lowerarm-scale-vert-'+('incr' if ar>0 else 'decr'))+sym('armslegs/upperarm-scale-vert-'+('incr' if ar>0 else 'decr')))
     return P
 rig=json.load(open(D+'rigs/default.mhskel'));W=json.load(open(D+'rigs/default_weights.mhw'))['weights']

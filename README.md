@@ -34,4 +34,4 @@ Kodni o'zgartirgandan keyin:
     cp dist/index.html ../index.html
 
 ## Manbalar
-Jangchilar o'ylab topilgan. Odam modeli: MakeHuman (CC0). Grafika: Three.js (MIT). Shriftlar: Saira (SIL OFL).
+Jangchilar o'ylab topilgan. Odam modeli: MakeHuman (CC0). Zarba, tepki va yurish harakatlari: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), haqiqiy odamlardan yozilgan, erkin foydalanish. Grafika: Three.js (MIT). Shriftlar: Saira (SIL OFL).

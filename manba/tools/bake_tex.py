@@ -68,38 +68,35 @@ my=MOUTH=ey-.0735
 lipw=.0265;u=np.clip(ax/lipw,0,1)
 up=.0078*(1-u**2.2)*(1-.18*np.exp(-(ax/.004)**2));lo=.0105*(1-u**2.0)
 lip=((y-my<up)&(y-my>-lo)&(ax<lipw)&(zc>ez-.012)).astype(np.float32);lip=cv2.GaussianBlur(lip,(0,0),2.2)
-# soch
-hy=ey+.066; # peshona chizig'i
-front=hy-.10*ss(.02,.085,ax)**1.2*0+0
-zt=zc-Hd[2]
-line=np.where(zc>ez-.065, hy+.012*ss(.0,.06,ax)-.016*ss(.05,.075,ax), 0)
-# yon: chakka -> quloq orqasi -> ensa
-side=ey+.028+ (ez-.065-zc)*0
-back=np.interp(zc,[ez-.21,ez-.15,ez-.118,ez-.095,ez-.072,ez-.06,ez-.045],[ey-.062,ey-.05,ey-.032,ey-.018,ey-.02,ey+.028,ey+.062])
-lim=np.where(ax<.062,np.where(zc>ez-.05,hy+.010*ss(0,.06,ax),back),back)
-hair=ss(-.004,.005,y-lim+.006*noise(120,9)+.004*noise(300,10))
-hv=P[(P[:,1]>ey-.09)&(P[:,1]<ey+.05)];e0=hv[np.argsort(-np.abs(hv[:,0]))[:40]].mean(0);print('ear',np.abs(hv[:,0]).max(),e0[1]-ey,e0[2]-ez,'chin',P[(P[:,2]>ez-.02)&(np.abs(P[:,0])<.01)&(P[:,1]>ey-.2)][:,1].min()-ey)
-ear=ss(.0715,.0745,ax)*(y<ey+.032)*(y>ey-.07)*(zc>ez-.135)*(zc<ez-.06);hair*=1-ear
-hair*=(y>ey-.09)
-# soqol
-jawline=np.interp(zc,[ez-.11,ez-.085,ez-.05,ez-.02,ez+.01],[ey-.02,ey-.035,ey-.062,ey-.062,ey-.052])
-beard=ss(.006,-.008,y-jawline+.006*noise(140,11))*ss(-.006,.010,y-(ey-.134+.30*np.clip(ez+.005-zc,0,.2)))*ss(ez-.115,ez-.095,zc)
-must=ss(.034,.026,ax)*ss(.0185,.0150,y-my)*ss(.005,.0085,y-my)*(zc>ez-.01)
-hole=ss(.0,.5,lip); beard=np.maximum(beard*ss(.036,.030,np.hypot(ax*.95,(y-my)*1.5))*0+beard*(1-((ax<.031)&(y-my>-.012)&(zc>ez-.012))),must)*(1-hole)
-# qosh
-bx=ax-.033;by=ey+.0195+.0035*ss(-.02,.012,bx)-.0075*ss(.008,.028,bx);bh=.0062*ss(-.027,-.014,bx)*ss(.03,.004,bx)+.0012
-st=noise(1,12,(900,260,200))+.5*noise(1,13,(500,900,200))
-brow=ss(1.25,.35,np.abs(y-by)/bh)*(ax>.009)*(ax<.057)*(zc>ez-.03)*np.clip(.95+.9*st,0,1)
+# soch, soqol, qosh: silliq egri chiziqlar (bosh atrofidagi burchak bo'yicha)
+from scipy.interpolate import PchipInterpolator as PC
+ang=np.arctan2(ax,zc-(ez-.10))
+hc=PC([0,.18,.36,.50,.62,.72,.80,.90,.98,1.05,1.12,1.24,1.36,1.5,1.66,1.82,1.98,2.3,2.7,3.15],[.066,.068,.074,.075,.066,.050,.040,.034,.024,.004,-.012,-.014,-.014,.012,.017,.008,-.022,-.048,-.058,-.060])
+lim=ey+hc(np.clip(ang,0,3.15));edge=.0022*noise(150,9)+.0022*noise(420,10)
+hair=ss(-.005,.0105,y-lim+edge*1.5)
+hv=P[(P[:,1]>ey-.09)&(P[:,1]<ey+.05)]
+ear=ss(.0715,.0745,ax)*ss(ey+.015,ey+.010,y)*(y>ey-.07)*ss(ez-.137,ez-.131,zc)*ss(ez-.072,ez-.078,zc);hair*=1-ear;hair*=(y>ey-.09)
+cc=PC([0,.16,.30,.42,.55,.75,.95,1.12,1.24,1.5],[-.0575,-.0580,-.0600,-.0640,-.0655,-.0600,-.0500,-.0350,-.010,-.0])
+low=ey-.137+.30*np.clip(ez+.005-zc,0,.2)
+beard=ss(.008,-.011,y-(ey+cc(np.clip(ang,0,1.5)))+edge*1.4)*ss(-.010,.016,y-low+edge*1.4)*ss(1.31,1.25,ang)*ss(ez-.112,ez-.096,zc)
+mo=np.sqrt((ax/.0285)**2+((y-my+.0005)/np.where(y>my,.0098,.0128))**2);front=zc>ez-.02
+beard*=1-ss(1.10,.94,mo)*front
+beard*=1-.75*ss(1.0,.4,np.hypot((ax-.019)/.010,(y-my+.0165)/.007))*front  # lab ostining ikki yoni
+fil=ss(.0035,.0010,ax)*(y>my+.006)*(y<my+.018)*front;beard*=1-.8*fil
+beard=np.clip(beard,0,1)
+bx=np.clip((ax-.011)/.041,0,1);by=ey+.0155+.0062*np.sin(bx*2.35)-.0045*bx**3;bh=(.0046*ss(-.12,.10,bx+.02)*(1-bx**1.6)+.0011)
+st=noise(1,12,(760,300,200))+.5*noise(1,13,(1100,700,200))
+brow=ss(1.45,.45,np.abs(y-by)/bh)*ss(.0085,.0125,ax)*ss(.0545,.0495,ax)*(zc>ez-.04)*np.clip(.95+.75*st,0,1)
 # yorqinlik
 lum=.5+.07*big+.055*mid+.05*fine
 fr=ss(.30,.40,noise(260,14))*.5+ss(.36,.42,noise(90,15))*.6 # sepkil, xol
 lum-=.10*fr*ss(.2,.6,np.ones_like(lum))
-lum-=.07*ss(.002,.010,BR)+.10*ss(.05,.25,CV);lum+=.05*ss(-.002,-.008,BR)
+lum-=.025*ss(.002,.010,BR)+.04*ss(.05,.25,CV);lum+=.05*ss(-.002,-.008,BR)
 # qorin markaz chizig'i + kindik
 palm=GL
 veins=0
-cav=np.clip(1-ss(.0,.012,BR)*.42-ss(.04,.3,CV)*.45,0,1)
-aoT=np.clip(np.clip(AO,0,1)**1.25*cav,0,1)
+cav=np.clip(1-ss(.002,.014,BR)*.14-ss(.08,.35,CV)*.22,0,1)
+aoT=np.clip(np.clip(AO,0,1)**.75*cav,0,1)
 # relyef
 pore=noise(1500,20)+.6*noise(760,21)
 facew=ss(ey-.15,ey-.1,y)
@@ -130,7 +127,7 @@ def bands(sx,cs,w):
     tt,an,m=arm(sx);o=np.zeros((S,S),np.float32)
     for c in cs: o=np.maximum(o,ss(w,w*.85,np.abs(tt-c+.010*np.abs(np.mod(an/np.pi*5,2)-1))))
     return o*m
-fr=n[...,2]>.15;bk=n[...,2]<-.1;cy=JJ['uarmAL'][1]-.09
+fr=n[...,2]>.15;bk=n[...,2]<-.45;cy=JJ['uarmAL'][1]-.09
 def med(cx,c_y,r,side): # medalon
     u,v=(x-cx)/r,(y-c_y)/r;R=np.hypot(u,v);a=np.arctan2(v,u);o=np.maximum(ln(star(u,v,.8),.05),ln(star(u,v,.5),.05));o=np.maximum(o,ln(R-1,.045));o=np.maximum(o,(R<1.28)*(R>1.08)*(np.abs(np.mod(a/np.pi*12,1)-.5)<.28));o=np.maximum(o,R<.14);return o*side*(np.abs(y-c_y)<r*1.4)
 def wing(side):

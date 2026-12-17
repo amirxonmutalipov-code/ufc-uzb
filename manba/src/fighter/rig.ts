@@ -58,7 +58,7 @@ export class Rig {
     b.copy(tgt).sub(this.pos[BI.chest]).applyQuaternion(q1.copy(cq).invert());
     const sh = J['uarmA' + s]; const dx = b.x * sg - sh.x * sg, dy = b.y - (sh.y - J.chest.y), dz = b.z;
     const L = this.len['uarmA' + s] + this.len['farmA' + s], dist = Math.hypot(dx, dy, dz), far = clamp((dist / L - 0.72) / 0.4);
-    const up = clamp(dy / L, -0.1, 0.9) * 0.45, fw = clamp(dz / L, -0.5, 1) * (0.16 + 0.34 * far);
+    const up = dy > 0 ? clamp(dy / L, 0, 0.9) * 0.45 : clamp(dy / L, -1, 0) * 0.2, fw = clamp(dz / L, -0.5, 1) * (0.16 + 0.34 * far);
     eu.set(0, -sg * fw, sg * up); q1.setFromEuler(eu).premultiply(cq); this.child(a, 'chest', 'clav' + s); this.bone('clav' + s, a, q1);
     this.child(a, 'clav' + s, 'uarmA' + s);
     const pole = e.set(p[E], p[E + 1], p[E + 2]).applyQuaternion(cq);

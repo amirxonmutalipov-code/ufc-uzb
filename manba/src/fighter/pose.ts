@@ -34,19 +34,19 @@ export function mk(d: PoseDef, base?: Pose): Pose {
 }
 /** root yo'nalishida yozilgan nuqtani ko'krak koordinatasiga o'tkazish (ko'krak yaw burilgan) */
 export function chestSpace(x: number, y: number, z: number, yaw: number): V { const c = Math.cos(-yaw), s = Math.sin(-yaw); return [x * c + z * s, y, -x * s + z * c]; }
-const HY = -0.55, CY = -0.12, T = HY + CY;
+const HY = -0.60, CY = -0.16, T = HY + CY;
 export const STANCE: Pose = mk({
-  hip: [-0.01, 0.885, -0.02], hipR: [HY, 0.08, 0], chest: [CY, 0.17, 0.0], head: [-T * 0.92, -0.06, 0],
-  handL: chestSpace(0.14, 0.335, 0.39, T), handR: chestSpace(-0.12, 0.365, 0.165, T),
-  elbL: chestSpace(0.16, -1, -0.5, T), elbR: chestSpace(-0.3, -1, -0.6, T),
-  footL: [0.12, 0.085, 0.27], footR: [-0.15, 0.10, -0.27], kneL: [0.25, 0, 1], kneR: [-0.45, 0, 1],
-  fL: [-0.25, 0], fR: [-0.85, 0.22], roll: [-0.5, 0.5],
+  hip: [-0.01, 0.895, -0.03], hipR: [HY, 0.10, 0], chest: [CY, 0.24, 0.0], head: [-T * 0.95, 0.02, 0],
+  handL: chestSpace(0.10, 0.30, 0.36, T), handR: chestSpace(-0.085, 0.325, 0.20, T),
+  elbL: chestSpace(0.05, -1, -0.35, T), elbR: chestSpace(-0.12, -1, -0.45, T),
+  footL: [0.11, 0.085, 0.27], footR: [-0.14, 0.10, -0.27], kneL: [0.18, 0, 1], kneR: [-0.40, 0, 1],
+  fL: [-0.25, 0], fR: [-0.85, 0.26], roll: [-0.35, 0.35],
 });
 export const BLOCK_HIGH = mk({ handL: chestSpace(0.095, 0.44, 0.20, T), handR: chestSpace(-0.095, 0.44, 0.19, T), elbL: chestSpace(0.15, -1, 0.5, T), elbR: chestSpace(-0.15, -1, 0.5, T), chest: [CY, 0.27, 0], head: [-T * 0.9, 0.12, 0] }, STANCE);
 export const BLOCK_BODY = mk({ handL: chestSpace(0.10, 0.24, 0.25, T), handR: chestSpace(-0.11, 0.24, 0.22, T), elbL: chestSpace(0.1, -1, 0.1, T), elbR: chestSpace(-0.1, -1, 0.1, T), chest: [CY, 0.36, 0], hip: [-0.01, 0.84, -0.03] }, STANCE);
 export const CHECK = mk({ hip: [-0.06, 0.90, -0.14], footL: [0.20, 0.42, 0.20], kneL: [0.75, 0.1, 0.8], fL: [0.1, 0.5], chest: [CY, 0.1, 0.05] }, STANCE);
 export const IDLE: Pose = mk({ // tik turish (kirish, ekran)
-  hip: [0, 0.955, 0], hipR: [0, 0, 0], chest: [0, 0.02, 0], head: [0, 0.02, 0], handL: [0.30, -0.27, 0.06], handR: [-0.30, -0.27, 0.06], elbL: [0.9, -0.1, -0.9], elbR: [-0.9, -0.1, -0.9],
-  footL: [0.13, 0.08, 0.03], footR: [-0.13, 0.08, 0], kneL: [0.2, 0, 1], kneR: [-0.2, 0, 1], fL: [0.2, 0], fR: [-0.2, 0], roll: [0.2, -0.2],
+  hip: [0.012, 0.972, 0.005], hipR: [0.03, 0.02, 0.015], chest: [-0.03, 0.0, -0.02], head: [0, 0.03, 0], handL: [0.255, -0.275, 0.075], handR: [-0.255, -0.275, 0.085], elbL: [0.35, 0, -1], elbR: [-0.35, 0, -1],
+  footL: [0.115, 0.083, 0.02], footR: [-0.12, 0.083, -0.01], kneL: [0.2, 0, 1], kneR: [-0.2, 0, 1], fL: [0.2, 0], fR: [-0.2, 0], roll: [0.2, -0.2],
 });
 export const WIN: Pose = mk({ handL: [0.36, 0.72, 0.1], handR: [-0.36, 0.72, 0.1], elbL: [1, 0, -0.1], elbR: [-1, 0, -0.1], chest: [0, -0.12, 0], head: [0, -0.15, 0] }, IDLE);

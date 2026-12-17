@@ -13,10 +13,10 @@ export class Actor {
   state: State = 'stand'; st = 0; // holatda o'tgan vaqt
   mv = new Vector3(); move = new Vector3(); // tezlik, buyruq (dunyo, -1..1)
   opp!: Actor; act: Act | null = null; block: Zone | null = null; blockT = 0; parryT = -9; slip = 0; slipT = 0; duck = 0; dash = 0; dashCd = 0; counterT = -9; stun = 0; time = 0;
-  stam = 100; stamMax = 100; head = 100; body = 100; legs = 100; daze = 0; bodyDaze = 0; rocked = 0; balance = 1; unans = 0; knock = 0; toughT = -9; cut = 0; swell = 0; heat = 0; breath = 0;
+  stam = 100; stamMax = 100; head = 100; body = 100; legs = 100; daze = 0; bodyDaze = 0; rocked = 0; balance = 1; unans = 0; knock = 0; toughT = -9; fire = 0; hot = false; hotT = 0; fireHit = false; cut = 0; swell = 0; heat = 0; breath = 0;
   foot: Record<'L' | 'R', { p: Vector3; a: Vector3; b: Vector3; t: number; d: number; yaw: number }>; rag: Ragdoll | null = null; private snap: { p: Vector3[]; q: Quaternion[] } | null = null; private snapT = 0; private snapD = 0.3; private hist: Vector3[] = []; faceUp = true; koPending = false; riseFrom: Pose = KNEEL; readonly south: boolean; human = false; combo = 0; lastStrike = -9;
   stats = { thrown: 0, landed: 0, sig: 0, head: 0, body: 0, leg: 0, td: 0, tdA: 0, kd: 0, ctrl: 0, sub: 0, dmg: 0 }; rnd = { dmg: 0, ctrl: 0, kd: 0, td: 0, sub: 0 }; fouls = 0; deducted = 0; events: ((h: HitInfo) => void) | null = null; onFoot: (() => void) | null = null;
-  constructor(public f: Fighter, public rng: Rng, bodyId = f.id) {
+  constructor(public f: Fighter, public rng: Rng, bodyId = f.body ?? f.id) {
     this.rig = new Rig(bodyId); this.south = f.south; const M = (p: Pose) => f.south ? mirror(p) : Float32Array.from(p);
     this.stance = { st: M(STANCE), hi: M(BLOCK_HIGH), lo: M(BLOCK_BODY), ck: M(CHECK), idle: Float32Array.from(IDLE), win: Float32Array.from(WIN), shot: M(SHOT), spr: M(SPRAWL), db: Float32Array.from(DOWN_BACK), df: Float32Array.from(DOWN_FRONT), kn: M(KNEEL), sit: Float32Array.from(SIT) };
     // har kimning o'z turishi: bosimchi pastroq, tepuvchi tikroq
@@ -41,7 +41,7 @@ export class Actor {
     const mir = this.south, limb = mir ? (m.limb.slice(0, 4) + (m.limb[4] === 'L' ? 'R' : 'L')) as Limb : m.limb; const isCombo = this.time - this.lastStrike < 0.55; this.combo = isCombo ? this.combo + 1 : 1;
     const k = 1 / this.speedK() * (isCombo && m.kind === 'musht' ? 0.86 : 1), q = (m.kind === 'tepki' || m.kind === 'tizza' ? this.stat('kik') : this.stat('boks'));
     const a: Act = { m, t: 0, tw: m.t[0] * k, th: (m.t[0] + m.t[1]) * k, tr: m.t[2] * k, hitT: -1, done: false, target: new Vector3(), p0: new Vector3(), c1: new Vector3(), last: new Vector3(), mir, limb, zone: m.zone, prevC: [], q, yaw0: this.rig.yaw, buffered: null, spin: 0 };
-    a.p0.copy(this.rig.j[limb]); this.act = a; this.aim(a, 1); this.block = null; this.slipT = Math.min(this.slipT, 0.08); this.lastStrike = this.time + a.th; this.stats.thrown++; this.useStam(m.stam * (this.stamMax < 60 ? 1.1 : 1)); return true;
+    a.p0.copy(this.rig.j[limb]); if (this.act) { if (this.act.limb.startsWith('foot')) this.landFoot(this.act.limb[4] as 'L' | 'R'); this.keep(); } this.act = a; this.aim(a, 1); this.block = null; this.slipT = Math.min(this.slipT, 0.08); this.lastStrike = this.time + a.th; this.stats.thrown++; this.useStam(m.stam * (this.stamMax < 60 ? 1.1 : 1)); return true;
   }
   private aim(a: Act, w0: number) {
     const O = this.opp.rig; if (a.zone === 'head') v.copy(O.j.headC); else if (a.zone === 'body') { v.copy(O.pos[2]).lerp(O.j.hips, 0.35); v.y += 0.04; if (a.m.kind === 'tepki' && a.m.contact === 'shin') v.y += 0.04; } else { const near = O.j.shinL.distanceToSquared(this.rig.root) < O.j.shinR.distanceToSquared(this.rig.root) ? 'L' : 'R'; v.copy(O.j['shin' + near]).lerp(O.j['thighA' + near], a.m.id === 'lowL' ? -0.25 : 0.35); if (a.m.id === 'lowL') v.copy(O.j['shin' + near]).lerp(O.j['foot' + near], 0.3); }
@@ -115,7 +115,8 @@ export class Actor {
     if (!a.done && a.t > a.th + 0.05) { a.done = true; a.hitT = a.t; if (a.m.kind === 'tepki' || a.m.id === 'overhand') { this.balance = Math.max(0.35, this.balance - 0.25); } this.opp.missed(); }
     a.prevC = pts;
   }
-  missed() { if (this.slipT > 0 || this.duck > 0.3) this.counterT = this.time; }
+  dodged = 0;
+  missed() { if (this.slipT > 0 || this.duck > 0.3) { this.counterT = this.time; this.dodged++; this.gain(10); } }
   private land(a: Act, c: { part: string; zone: Zone; pos: Vector3; blocked: boolean }, sp: number, dir: Vector3, ext: number) {
     const o = this.opp, m = a.m; const ref = m.kind === 'tepki' ? 13 : m.kind === 'musht' ? 11 : 8; const spd = clamp(sp / ref, 0.45, 1.25), counter = this.time - this.counterT < 0.75 || (o.act !== null && !o.act.done && o.act.t > 0.05);
     let d = m.dmg * spd * (0.55 + 0.55 * ext) * (0.22 + 0.92 * this.stat('kuch')) * (0.8 + 0.25 * a.q) * (0.62 + 0.38 * smooth(this.stam / 50)) * this.rng.range(0.85, 1.15); if (counter) d *= 1.35;
@@ -123,13 +124,16 @@ export class Actor {
     let bl = c.blocked || (o.block === c.zone && o.state === 'stand' && !o.act); const parry = bl && o.time - o.parryT < 0.2 && m.kind === 'musht';
     if (c.blocked && o.block === null) d *= 0.35; else if (bl) d *= parry ? 0 : 0.22; if (o.block === 'head' && c.zone === 'body') d *= 1.1;
     if (parry) { o.counterT = o.time; this.stun = 0.16; }
+    this.fireHit = false; if (this.hot && m.power && !bl) { d *= 1.5; this.fireHit = true; this.hot = false; this.fire = 0; } else if (!bl) this.gain(d * 1.5 + (counter ? 9 : 0)); else o.gain(parry ? 14 : 2.5);
     const zone = c.zone, dmg = d; const info: HitInfo = { by: this, to: o, move: m.id, kind: m.kind, zone, part: c.part, pos: c.pos, dir, dmg, power: d, blocked: bl, counter, speed: sp, crit: false };
     o.take(info); if (!bl) { this.stats.landed++; this.stats[zone]++; if (d > 3) this.stats.sig++; } this.events?.(info);
   }
+  /** jo'shqinlik: yaxshi harakatlar to'playdi, to'lganda keyingi kuchli zarba ikki barobar */
+  gain(x: number) { if (this.hot) return; this.fire = clamp(this.fire + x, 0, 100); if (this.fire >= 100) { this.hot = true; this.hotT = 12; this.stam = Math.min(this.stamMax, this.stam + 22); } }
   /** zarar va javob harakati */
   take(h: HitInfo) {
-    const d = h.dmg, by = h.by; const g = this.state === 'grapple'; by.stats.dmg += d; by.rnd.dmg += d; const def = (1.16 - 0.3 * this.stat('himoya')) * 0.6 * (this.time < this.toughT ? 0.55 : 1);
-    if (h.zone === 'head') { this.head = Math.max(0, this.head - d * 0.52 * def); this.daze += (this.time < this.toughT ? 0.5 : 0.72) * d * (1.75 - 0.85 * this.stat('jag')) * (1 + (100 - this.head) / 130) * (this.stam < 20 ? 1.25 : 1) * (g ? 0.7 : 1); if (!h.blocked && d > 4) { this.swell = Math.min(1, this.swell + d * 0.010); if (this.rng.chance(h.kind === 'tirsak' ? 0.15 : d * 0.0045)) { this.cut = Math.min(1, this.cut + 0.12 + d * 0.012); h.crit = true; } } }
+    const d = h.dmg * (this.rocked > 0 ? 1.12 : 1), by = h.by; if (!this.hot) this.fire = Math.max(0, this.fire - d * 0.5); const g = this.state === 'grapple'; by.stats.dmg += d; by.rnd.dmg += d; const def = (1.16 - 0.3 * this.stat('himoya')) * 0.6 * (this.time < this.toughT ? 0.55 : 1);
+    if (h.zone === 'head') { this.head = Math.max(0, this.head - d * 0.52 * def); this.daze += (by.fireHit ? 1.2 : 1) * (this.time < this.toughT ? 0.5 : 0.72) * d * (1.75 - 0.85 * this.stat('jag')) * (1 + (100 - this.head) / 130) * (this.stam < 20 ? 1.25 : 1) * (g ? 0.7 : 1); if (!h.blocked && d > 4) { this.swell = Math.min(1, this.swell + d * 0.010); if (this.rng.chance(h.kind === 'tirsak' ? 0.15 : d * 0.0045)) { this.cut = Math.min(1, this.cut + 0.12 + d * 0.012); h.crit = true; } } }
     else if (h.zone === 'body') { this.body = Math.max(0, this.body - d * 0.85 * def); this.stam = Math.max(0, this.stam - d * 0.9); this.stamMax = Math.max(30, this.stamMax - d * 0.26); this.bodyDaze += 0.7 * d * (1 + (100 - this.body) / 75) * (this.stam < 25 ? 1.3 : 1); }
     else { this.legs = Math.max(0, this.legs - d * 0.95 * 0.6); this.balance = Math.max(0.2, this.balance - d * 0.05); }
     if (!h.blocked) this.unans += d * 0.62;
@@ -191,6 +195,7 @@ export class Actor {
   }
   private blendSnap(dt: number) { const s = this.snap!; this.snapT += dt; const k = smooth(this.snapT / this.snapD); if (k >= 1) { this.snap = null; return; } for (let i = 0; i < s.p.length; i++) { this.rig.pos[i].lerpVectors(s.p[i], v.copy(this.rig.pos[i]), k); this.rig.quat[i].slerpQuaternions(s.q[i], Q0.copy(this.rig.quat[i]), k); } const J = this.rig.body.joints; for (const S of 'LR') this.rig.point('hand' + S, J['knuckle' + S], this.rig.j['knuckle' + S]); const e = this.rig.body.eyes[0]; this.rig.point('head', v.set(0, e.y + 0.02, e.z - 0.085), this.rig.j.headC); }
   private recover(dt: number) {
+    if (this.hot) { this.hotT -= dt; if (this.hotT <= 0) { this.hot = false; this.fire = 45; } } else this.fire = Math.max(0, this.fire - dt * 0.9);
     const resting = this.state === 'stand' && !this.act, g = this.state === 'grapple'; const reg = (g ? 2.6 : resting ? (this.block ? 4.5 : this.mv.length() > 1 ? 5.0 : 7.5) : 1.6) * (0.55 + 0.7 * this.stat('chidam')) * (0.55 + 0.45 * this.body / 100);
     this.stam = Math.min(this.stamMax, this.stam + reg * dt); this.daze = Math.max(0, this.daze - dt * (6 + 5 * this.stat('chidam'))); this.bodyDaze = Math.max(0, this.bodyDaze - dt * 7); this.rocked = Math.max(0, this.rocked - dt * 0.42); this.stun = Math.max(0, this.stun - dt); this.slipT = Math.max(0, this.slipT - dt); if (this.slipT <= 0) { this.slip = 0; this.duck = 0; } this.dashCd -= dt; this.balance = Math.min(1, this.balance + dt * 0.7); this.unans = Math.max(0, this.unans - dt * 2.6); this.heat = Math.max(0, this.heat - dt * 0.0008); if (this.cut > 0) this.cut += dt * 0.0004;
   }

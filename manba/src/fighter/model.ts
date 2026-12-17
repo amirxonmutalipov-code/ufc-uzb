@@ -2,11 +2,12 @@ import * as T from 'three';
 import { BONES, BI, vmap, uv, tri, bodyTris, skinIdx, skinW, glove, expr, Body } from './bodydata';
 import { Rig } from './rig';
 import skinUrl from '../data/skin.jpg'; import surfUrl from '../data/surf.jpg'; import hairUrl from '../data/hair.jpg';
+import tA from '../data/tat_a.jpg'; import tB from '../data/tat_b.jpg'; import tC from '../data/tat_c.jpg'; import tD from '../data/tat_d.jpg'; import tE from '../data/tat_e.jpg';
 import { clamp, smooth } from '../core/math';
 
 export interface Look {
   skin: string; hair: string; hairLen: number; hairDens: number; beard: number; beardLen: number; eye: string;
-  shorts: string; trim: string; glove: string; tattoo?: string; fade?: number;
+  shorts: string; trim: string; glove: string; tattoo?: 'a' | 'b' | 'c' | 'd' | 'e'; fade?: number; cutH?: 'oddiy' | 'mohok' | 'qator' | 'jingalak' | 'tugun'; len?: 0 | 1 | 2; pat?: 0 | 1 | 2 | 3; sleeve?: 0 | 1 | 2;
 }
 const loader = new T.TextureLoader();
 const N = vmap.length;
@@ -14,7 +15,7 @@ let TX: { skin: T.Texture; surf: T.Texture; hair: T.Texture } | null = null;
 export async function loadTextures(aniso: number) {
   const [skin, surf, hair] = await Promise.all([skinUrl, surfUrl, hairUrl].map(u => loader.loadAsync(u)));
   for (const t of [skin, surf, hair]) { t.anisotropy = aniso; t.wrapS = t.wrapT = T.RepeatWrapping; }
-  TX = { skin, surf, hair };
+  TX = { skin, surf, hair }; await Promise.all(Object.entries({ a: tA, b: tB, c: tC, d: tD, e: tE }).map(async ([k, u]) => { const t = TAT[k] = await loader.loadAsync(u); t.anisotropy = aniso; }));
 }
 const col = (h: string) => new T.Color(h);
 
@@ -89,7 +90,7 @@ export class FighterModel {
     if (!EX) EX = { blink: unpack('blink'), open: unpack('open'), pain: unpack('pain') };
     this.U = {
       tSkin: { value: TX!.skin }, tHair: { value: TX!.hair }, tWound: { value: this.wounds.tex }, tSurf: { value: TX!.surf }, uTone: { value: col(look.skin) }, uHair: { value: col(look.hair) }, uGlove: { value: col(look.glove) }, uTrim: { value: col(look.trim) },
-      uFace: { value: new T.Vector3() }, uSwell: { value: [0, 1, 2, 3].map(() => new T.Vector4(0, 0, 0, 0)) }, uSweat: { value: 0 }, uBeard: { value: look.beard }, uHairD: { value: look.hairDens }, uSss: { value: 1 }, uFlush: { value: 0 }, uTime: sharedU.uTime, uWrist: { value: 1 }, uBare: { value: outfit === 'fighter' ? 1 : 0 },
+      uFace: { value: new T.Vector3() }, uSwell: { value: [0, 1, 2, 3].map(() => new T.Vector4(0, 0, 0, 0)) }, uSweat: { value: 0 }, uBeard: { value: look.beard }, uHairD: { value: look.hairDens }, uSss: { value: 1 }, uFlush: { value: 0 }, uTime: sharedU.uTime, uWrist: { value: 1 }, uSlv: { value: new T.Vector4(J.shinL.y, J.footL.y, look.sleeve ?? 0, 0) }, uBare: { value: outfit === 'fighter' ? 1 : 0 },
       tTat: { value: tattoo(look.tattoo) },
     };
     // --- tana
@@ -99,7 +100,7 @@ export class FighterModel {
       const fx = K.x - H.x, fy = K.y - H.y, fz = K.z - H.z, l = Math.hypot(fx, fy, fz), t = ((pos[i * 3] - H.x) * fx + (pos[i * 3 + 1] - H.y) * fy + (pos[i * 3 + 2] - H.z) * fz) / (l * l);
       const th = 0.004 + 0.009 * smooth((t - 0.35) / 0.4); for (let k = 0; k < 3; k++) pos[i * 3 + k] += g.nor[i * 3 + k] * w * th;
     }
-    const keepTri: number[] = [], yW = J.hips.y, cut = (i: number) => { const y = g.pos[i * 3 + 1]; return !armBones.has(DOM[i]) && y < yW + 0.055 && y > yW - 0.2; };
+    const keepTri: number[] = [], yW = J.hips.y, cut = (i: number) => { const y = g.pos[i * 3 + 1]; return !armBones.has(DOM[i]) && y < yW + (look.len === 0 ? 0.01 : 0.055) && y > yW - (look.len === 0 ? 0.06 : 0.2); };
     for (let i = 0; i < tri.length; i += 3) {
       const a = tri[i], b = tri[i + 1], c = tri[i + 2]; if (i < bodyTris) { if (outfit === 'fighter' && cut(a) && cut(b) && cut(c)) continue; if (outfit !== 'fighter' && ![a, b, c].some(k => /head|neck|hand|farm|chest|clav/.test(BONES[DOM[k]]))) continue; }
       keepTri.push(a, b, c);
@@ -108,6 +109,7 @@ export class FighterModel {
     if (outfit === 'fighter') this.shorts(g, J); else this.clothes(g, J);
     if (look.hairLen > 0.001) this.hair(g, 'hair', look.hairLen, [5, 8, 12][quality]);
     if (look.beardLen > 0.001) this.hair(g, 'beard', look.beardLen, [3, 5, 7][quality]);
+    if (look.cutH === 'tugun') { const b = new T.Mesh(new T.IcosahedronGeometry(0.034, 3), new T.MeshStandardMaterial({ color: look.hair, roughness: 0.7 })); const pa = b.geometry.attributes.position; for (let i = 0; i < pa.count; i++) { const k = 1 + 0.06 * Math.sin(pa.getX(i) * 260 + pa.getY(i) * 190); pa.setXYZ(i, pa.getX(i) * k, pa.getY(i) * k * 0.85, pa.getZ(i) * k); } b.geometry.computeVertexNormals(); const e = rig.body.eyes[0]; b.userData.e = new T.Vector3(0, e.y + 0.105, e.z - 0.165); b.matrixAutoUpdate = false; b.castShadow = true; this.eyes.push(b); this.group.add(b); }
     // --- ko'zlar
     this.eyeU = { uLook: { value: new T.Vector3(0, 0, 1) } };
     const em = new T.MeshStandardMaterial({ roughness: 0.12, color: '#fff' }); const iris = col(look.eye);
@@ -129,7 +131,7 @@ export class FighterModel {
       Object.assign(s.uniforms, this.U);
       s.vertexShader = PARS_V + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest=position; vGlove=aGlove; vU=uv; transformed += faceOff(position,normal);\n' + v);
       if (sss) s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', 'uniform float uSss;\n' + WRAP);
-      s.fragmentShader = f('varying vec3 vRest; varying float vGlove; varying vec2 vU; uniform vec3 uTone,uHair,uGlove,uTrim; uniform sampler2D tSkin,tHair,tWound,tSurf,tTat; uniform float uSweat,uBeard,uHairD,uFlush,uTime,uBare;\n float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}\n' + s.fragmentShader);
+      s.fragmentShader = f('varying vec3 vRest; varying float vGlove; varying vec2 vU; uniform vec3 uTone,uHair,uGlove,uTrim; uniform sampler2D tSkin,tHair,tWound,tSurf,tTat; uniform vec4 uSlv; uniform float uSweat,uBeard,uHairD,uFlush,uTime,uBare;\n float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}\n' + s.fragmentShader);
     }; m.customProgramCacheKey = () => key; return m;
   }
   private skinMat() {
@@ -149,22 +151,22 @@ export class FighterModel {
       float cutA=smoothstep(.25,.7,wd.b); c=mix(c,vec3(.20,.012,.01),cutA);
       float bl=smoothstep(.10,.45,wd.r+ (st-.5)*.06); c=mix(c,vec3(.26,.010,.008),bl*.92);
       vec3 gc=uGlove*(.8+.4*sf.r); float band=smoothstep(.50,.52,vGlove)*(1.-smoothstep(.60,.62,vGlove)); gc=mix(gc,uTrim,band*.0);
-      c=mix(c,gc,gl); diffuseColor.rgb=c;`)
+      c=mix(c,gc,gl); float slv=uSlv.z>.5&&uSlv.z<1.5?step(abs(vRest.y-uSlv.x),.068):uSlv.z>1.5?step(abs(vRest.y-uSlv.y-.035),.045):0.; c=mix(c,vec3(.022,.022,.026)*(1.+.5*sin(vRest.y*900.)),slv*step(abs(vRest.x),.42)*uBare); diffuseColor.rgb=c;`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=roughness; { float bead=smoothstep(.62,.95,h21(floor(vU*900.)))*uSweat; roughnessFactor=mix(.56+(sf.g-.5)*.5-uSweat*.20-bead*.16,.42,gl); roughnessFactor=mix(roughnessFactor,.22,bl*.8); roughnessFactor=mix(roughnessFactor,.85,clamp(hairA,0.,1.)); roughnessFactor=clamp(roughnessFactor,.16,1.);} `)
       .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse*=mix(1.,ao,.8); reflectedLight.indirectSpecular*=ao*ao; reflectedLight.directSpecular*=mix(.55,1.,ao);`), true);
   }
   private shorts(g: Geo, J: Body['joints']) {
-    const yW = J.hips.y + 0.10, yB = J.hips.y - 0.25, pos = Float32Array.from(g.pos), idx: number[] = [];
+    const ln = this.look.len ?? 1, pt = this.look.pat ?? 0, yW = J.hips.y + (ln === 0 ? 0.055 : 0.10), yB = J.hips.y - [0.125, 0.25, 0.36][ln], pos = Float32Array.from(g.pos), idx: number[] = [];
     const inC = (i: number) => { const y = g.pos[i * 3 + 1]; return !armBones.has(DOM[i]) && y < yW + 0.012 && y > yB - 0.07; };
     for (let i = 0; i < bodyTris; i += 3) if (inC(tri[i]) && inC(tri[i + 1]) && inC(tri[i + 2])) idx.push(tri[i], tri[i + 1], tri[i + 2]);
     for (let i = 0; i < N; i++) { if (!inC(i)) continue; const y = g.pos[i * 3 + 1], x = g.pos[i * 3], z = g.pos[i * 3 + 2], k = Math.min(1.15, (yW - 0.06 - y) / 0.28) < 0 ? 0 : smooth((yW - 0.06 - y) / 0.28);
-      const legx = Math.sign(x) * J.thighAL.x * 1.12, a = Math.atan2(z, x - legx), f = 1 + 0.35 * Math.sin(a * 6 + y * 31) * k; let o = 0.007 + 0.019 * k * f; if (Math.abs(x) < 0.03) o *= 0.5;
+      const legx = Math.sign(x) * J.thighAL.x * 1.12, a = Math.atan2(z, x - legx), f = 1 + 0.35 * Math.sin(a * 6 + y * 31) * k; let o = ln === 0 ? 0.005 : 0.007 + (ln === 2 ? 0.027 : 0.019) * k * f; if (Math.abs(x) < 0.03) o *= 0.5;
       pos[i * 3] += g.nor[i * 3] * o; pos[i * 3 + 1] += g.nor[i * 3 + 1] * o * 0.3; pos[i * 3 + 2] += g.nor[i * 3 + 2] * o; }
     const m = new T.MeshStandardMaterial({ color: this.look.shorts, roughness: 0.62, side: T.DoubleSide, bumpMap: cloth(), bumpScale: 1.5 });
-    this.add(this.geom(pos, g.nor, idx), this.patch(m, 'shorts' + yW.toFixed(3), '', f => f.replace('#include <color_fragment>', `
+    this.add(this.geom(pos, g.nor, idx), this.patch(m, 'shorts' + yW.toFixed(3) + ln + pt, '', f => f.replace('#include <color_fragment>', `
       float y=vRest.y; float slit=abs(vRest.x)-.135; if(y>${yW.toFixed(4)}||y<${yB.toFixed(4)}+abs(vRest.z)*.05) discard;
       float wb=step(${(yW - 0.045).toFixed(4)},y); float side=smoothstep(.032,.028,abs(vRest.z-.0+.006)) * step(.10,abs(vRest.x)); float hem=step(y,${(yB + 0.014).toFixed(4)}+abs(vRest.z)*.05);
-      diffuseColor.rgb=mix(diffuseColor.rgb,uTrim,clamp(max(max(wb,side),hem),0.,1.)); diffuseColor.rgb*=.72+.28*smoothstep(0.,.09,abs(vRest.x));
+      float pk=${['side', 'step(0.,vRest.x)', 'step(.5,fract((y*9.+abs(vRest.x)*5.)))*step(.07,abs(vRest.x))', `step(y,${yB.toFixed(4)}+.075+.028*abs(fract(atan(vRest.z,abs(vRest.x)-.11)*2.2)*2.-1.))`][pt]}; diffuseColor.rgb=mix(diffuseColor.rgb,uTrim,clamp(max(max(wb,pk),hem),0.,1.)); diffuseColor.rgb*=.72+.28*smoothstep(0.,.09,abs(vRest.x));
       if(wb>.5) diffuseColor.rgb*=.9+.1*step(.5,fract(y*120.));`), false));
   }
   private clothes(g: Geo, J: Body['joints']) {
@@ -181,17 +183,17 @@ export class FighterModel {
     const used = [...new Set(T0)], rem = new Map(used.map((v, i) => [v, i])), n = used.length, pos = new Float32Array(n * L * 3), nor = new Float32Array(n * L * 3), u2 = new Float32Array(n * L * 2), si = new Uint8Array(n * L * 4), sw = new Uint8Array(n * L * 4), lay = new Float32Array(n * L), idx: number[] = [], ey = this.rig.body.eyes[0].y;
     const O = new Float32Array(n * L * 3);
     for (let l = 0; l < L; l++) { const t = (l + 1) / L; used.forEach((v, i) => { const k = l * n + i, ny = g.nor[v * 3 + 1], nz = g.nor[v * 3 + 2];
-      const top = kind === 'hair' ? clamp((g.pos[v * 3 + 1] - ey - 0.02) / 0.07, this.look.fade ?? 0.25, 1) : 1, d = len * t * top; lay[k] = t;
-      const comb = kind === 'hair' ? [0, -0.25 * t * (1 - ny), -0.75 * t * Math.max(0, ny) - 0.2 * t] : [0, -0.6 * t, 0.1 * t];
+      const top = kind === 'hair' ? clamp((g.pos[v * 3 + 1] - ey - 0.02) / 0.07, this.look.fade ?? 0.25, 1) : 1, hs = kind === 'hair' ? this.look.cutH : undefined, hx = Math.abs(g.pos[v * 3]), st = hs === 'mohok' ? 0.08 + 0.92 * smooth((0.034 - hx) / 0.012) : hs === 'jingalak' ? 0.75 + 0.5 * Math.abs(Math.sin(v * 12.9898) * 43758.5 % 1) : 1, d = len * t * top * st; lay[k] = t;
+      const comb = hs === 'jingalak' ? [0, 0, 0] : hs === 'mohok' ? [0, 0.3 * t, -0.5 * t] : kind === 'hair' ? [0, -0.25 * t * (1 - ny), -0.75 * t * Math.max(0, ny) - 0.2 * t] : [0, -0.6 * t, 0.1 * t];
       for (let c = 0; c < 3; c++) { pos[k * 3 + c] = g.pos[v * 3 + c] + (g.nor[v * 3 + c] + comb[c]) * d; nor[k * 3 + c] = g.nor[v * 3 + c]; O[k * 3 + c] = EX!.open[v * 3 + c]; }
       u2[k * 2] = uv[v * 2]; u2[k * 2 + 1] = uv[v * 2 + 1]; for (let c = 0; c < 4; c++) { si[k * 4 + c] = SI[v * 4 + c]; sw[k * 4 + c] = SW[v * 4 + c]; } });
       for (const v of T0) idx.push(l * n + rem.get(v)!); }
     const G = new T.BufferGeometry(), A = (nn: string, a: any, s: number, norm = false) => G.setAttribute(nn, new T.BufferAttribute(a, s, norm)); const Z = new Float32Array(n * L * 3);
     A('position', pos, 3); A('normal', nor, 3); A('uv', u2, 2); A('skinIndex', si, 4); A('skinWeight', sw, 4, true); A('aGlove', lay, 1); A('aBlink', Z, 3); A('aOpen', O, 3); A('aPain', Z, 3); G.setIndex(idx);
     const m = new T.MeshStandardMaterial({ color: this.look.hair, roughness: 0.62, side: T.DoubleSide, envMapIntensity: 0.5 });
-    this.add(G, this.patch(m, 'hair' + kind, '', f => f.replace('#include <color_fragment>', `
+    this.add(G, this.patch(m, 'hair' + kind + (this.look.cutH ?? ''), '', f => f.replace('#include <color_fragment>', `
       float msk=texture2D(tHair,vU).${kind === 'hair' ? 'r' : 'g'}; vec2 q=vU*${kind === 'hair' ? '620.' : '760.'}; vec2 id=floor(q); vec2 fq=fract(q)-.5; float r1=h21(id), r2=h21(id+7.7);
-      float hgt=(.45+.55*r1)*smoothstep(.1,.75,msk); if(vGlove>hgt) discard; float rad=.62*(1.-vGlove/hgt*.75); if(length(fq+(vec2(r1,r2)-.5)*.3)>rad) discard;
+      float hgt=(.45+.55*r1)*smoothstep(.1,.75,msk); ${kind === 'hair' && (this.look.cutH === 'qator' || this.look.cutH === 'tugun') ? 'hgt*=.12+.88*pow(abs(sin(vRest.x*' + (this.look.cutH === 'qator' ? '165.' : '60.') + ')),.6);' : ''} if(vGlove>hgt) discard; float rad=.62*(1.-vGlove/hgt*.75); if(length(fq+(vec2(r1,r2)-.5)*.3)>rad) discard;
       diffuseColor.rgb*=(.22+.78*vGlove)*(.7+.6*r2);`), false), false);
   }
   setFace(blink: number, open: number, pain: number) { this.U.uFace.value.set(blink, open, pain); }
@@ -206,10 +208,10 @@ export class FighterModel {
     for (let k = 0; k < N; k += 1) { if (DOM[k] !== i) continue; const dx = g.pos[k * 3] - p.x, dy = g.pos[k * 3 + 1] - p.y, dz = g.pos[k * 3 + 2] - p.z, d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; bi = k; } }
     return { u: uv[bi * 2], v: uv[bi * 2 + 1], rest: new T.Vector3(g.pos[bi * 3], g.pos[bi * 3 + 1], g.pos[bi * 3 + 2]), n: new T.Vector3(g.nor[bi * 3], g.nor[bi * 3 + 1], g.nor[bi * 3 + 2]) };
   }
-  dispose() { for (const m of this.meshes) { m.geometry.dispose(); (m.material as T.Material).dispose(); } for (const e of this.eyes) e.geometry.dispose(); this.wounds.tex.dispose(); this.skeleton.dispose(); if (this.U.tTat.value !== blank) this.U.tTat.value.dispose(); this.group.removeFromParent(); }
+  dispose() { for (const m of this.meshes) { m.geometry.dispose(); (m.material as T.Material).dispose(); } for (const e of this.eyes) e.geometry.dispose(); this.wounds.tex.dispose(); this.skeleton.dispose(); this.group.removeFromParent(); }
 }
 const tq = new T.Quaternion(), tm = new T.Matrix4(), tv = new T.Vector3();
 let clothT: T.Texture | null = null;
 function cloth() { if (clothT) return clothT; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!; const im = g.createImageData(64, 64); for (let i = 0; i < 4096; i++) { const x = i % 64, y = i >> 6, v = 120 + ((x + y) % 4 < 2 ? 50 : 0) + Math.random() * 30; im.data.set([v, v, v, 255], i * 4); } g.putImageData(im, 0, 0); clothT = new T.CanvasTexture(c); clothT.wrapS = clothT.wrapT = T.RepeatWrapping; clothT.repeat.set(26, 26); return clothT; }
-let blank: T.Texture | null = null;
-function tattoo(_k?: string): T.Texture { if (!blank) { blank = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true; } return blank; }
+let blank: T.Texture | null = null; const TAT: Record<string, T.Texture> = {};
+function tattoo(k?: string): T.Texture { if (k && TAT[k]) return TAT[k]; if (!blank) { blank = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true; } return blank; }

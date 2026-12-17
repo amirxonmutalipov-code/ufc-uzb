@@ -41,9 +41,14 @@ def body(b):
     for k,w in b['face'].items():
         d=T(k) if os.path.exists(D+'targets/'+k+'.target') else sym(k)
         P+=w*d
-    P+=.35*sym('armslegs/upperarm-shoulder-muscle-incr')+.3*T('torso/torso-muscle-dorsi-incr')+.25*T('torso/torso-muscle-pectoral-incr')
+    for k,w in b.get('ext',{}).items():
+        p1=D+'targets/'+k+'.target'
+        if os.path.exists(p1): P+=w*T(k)
+        elif os.path.exists(D+'targets/'+k.replace('/','/l-')+'.target'): P+=w*sym(k)
+        else: print('YOQ',k)
+    bs=b.get('base',1);P+=bs*(.35*sym('armslegs/upperarm-shoulder-muscle-incr')+.3*T('torso/torso-muscle-dorsi-incr')+.25*T('torso/torso-muscle-pectoral-incr'))
     P+=.45*(T('expression/units/caucasian/eye-left-opened-up')+T('expression/units/caucasian/eye-right-opened-up'))
-    P+=b.get('arm',0)*(sym('armslegs/lowerarm-scale-vert-incr')+sym('armslegs/upperarm-scale-vert-incr'))
+    ar=b.get('arm',0);P+=abs(ar)*(sym('armslegs/lowerarm-scale-vert-'+('incr' if ar>0 else 'decr'))+sym('armslegs/upperarm-scale-vert-'+('incr' if ar>0 else 'decr')))
     return P
 rig=json.load(open(D+'rigs/default.mhskel'));W=json.load(open(D+'rigs/default_weights.mhw'))['weights']
 def jp(P,b,e='head'): return P[rig['joints'][rig['bones'][b][e]]].mean(0)

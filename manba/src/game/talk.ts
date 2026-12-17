@@ -1,0 +1,13 @@
+import type { Actor, HitInfo } from '../combat/actor'; import { last } from '../fighter/roster'; import { moveName } from '../combat/match';
+/** Sharhlovchi: jangda bo'layotgan voqeaga mos bitta qisqa gap */
+export class Commentator {
+  private cd = 0; private used = new Map<string, number>(); t = 0; private quiet = 0; constructor(private out: (s: string, hot: boolean) => void) {}
+  private say(key: string, L: string[], pr = 0) { if (this.cd > 0 && pr < 2) return; const n = this.used.get(key) ?? Math.random() * L.length | 0; this.used.set(key, n + 1); this.out(L[n % L.length], pr > 1); this.cd = pr > 1 ? 2.2 : 3.8; this.quiet = 0; }
+  hit(h: HitInfo) { const a = last(h.by.f), b = last(h.to.f); if (h.blocked) { if (h.power > 1.6) this.say('bl', [`${b} himoyada yaxshi turibdi.`, `Qo'llar baland, ${b} zarbani to'sdi.`]); return; } if (h.by.fireHit) { this.say('fire', [`Bo'ldi shu! ${a}dan dahshatli zarba!`, `Zalni eshityapsizmi? ${a} butun kuchini soldi!`], 2); return; } if (h.counter && h.dmg > 4) this.say('c', [`Ajoyib qarshi hujum! ${a} kutib turgan ekan.`, `${b} xato qildi, ${a} jazoladi.`], 1); else if (h.zone === 'leg' && h.to.legs < 60) this.say('leg', [`${b}ning oyog'i qizarib ketdi, yurishi qiyinlashyapti.`, `Yana oyoqqa! ${a} rejasi aniq.`]); else if (h.zone === 'body' && h.dmg > 4) this.say('body', [`Tanaga og'ir zarba, ${b}ning nafasi qisildi.`, `${a} pastga ishlayapti, bu keyin bilinadi.`]); else if (h.dmg > 6) this.say('big', [`${moveName(h.move)}! Toza tegdi.`, `${a} aniq nishonga oldi.`, `Voy-bo'y, buni butun zal his qildi!`]); else if (h.by.combo > 3) this.say('combo', [`${a}dan seriya! ${b} chiqib ketolmayapti.`]); }
+  kd(a: Actor) { const b = last(a.f); this.say('kd', [`${b} yiqildi! Turib keta oladimi?`, `NOKDAUN! ${b} matda!`], 3); }
+  td(a: Actor) { this.say('td', [`${last(a.f)} raqibini matga olib tushdi.`, `Chiroyli yiqitish, ${last(a.f)}!`], 1); }
+  sub(a: Actor) { this.say('sub', [`${last(a.f)} bo'g'ishga o'tdi! Xavfli holat!`, `Qutulishi kerak, vaqt ketyapti!`], 2); }
+  hot(a: Actor) { this.say('hot', [`${last(a.f)} jo'shib ketdi! Keyingi kuchli zarba hal qilishi mumkin.`], 2); }
+  rock(a: Actor) { this.say('rock', [`${last(a.f)} gangib qoldi! Hozir hujum vaqti!`], 3); }
+  idle(A: Actor, B: Actor, dt: number) { this.cd -= dt; this.quiet += dt; if (this.quiet < 7) return; const x = A.stam < B.stam ? A : B, l = A.stats.dmg > B.stats.dmg ? A : B; this.say('q', [`${last(x.f)} charchay boshladi, qo'llari tushyapti.`, `Hozircha ${last(l.f)} ustun ko'rinyapti.`, `Ikkalasi ham xatoni kutyapti.`, `Zal jim, hamma keyingi zarbani kutyapti.`]); }
+}

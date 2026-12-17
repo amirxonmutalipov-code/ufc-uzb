@@ -26,7 +26,7 @@ export class Touch {
   private joyOff() { this.pid = -1; this.ring.style.cssText = ''; this.ring.classList.remove('on'); this.mv(0, 0); }
   private mv(x: number, y: number) { const R = 44, l = Math.hypot(x, y), k = l > R ? R / l : 1; this.knob.style.transform = `translate(${x * k}px,${y * k}px)`; const m = Math.min(1, l / R); this.I.jx = m < .2 ? 0 : x / l * m; this.I.jy = m < .2 ? 0 : -y / l * m; }
   release() { this.I.vd.clear(); this.I.tq.length = 0; this.joyOff(); for (const b of Object.values(this.b)) b.classList.remove('on'); }
-  update(show: boolean, m: Match | null) {
+  update(show: boolean, m: Match | null, live = true) { this.root.classList.toggle('wait', !live);
     const on = show && this.I.touch; if (this.root.classList.contains('on') !== on) { this.root.classList.toggle('on', on); if (!on) this.release(); } if (!on || !m) return; const g = m.g, me = m.A; let L: Record<TK, string> = { p: 'Musht', k: 'Tepki', b: 'Himoya', g: 'Kurash', x: '' }; let warn = !!m.shootT && m.shootT.by !== me;
     if (g) { const q = g.slots(me); L = { p: q.p, k: q.k, b: 'Himoya', g: q.g, x: q.x }; if (g.tr && g.tr.by !== me && g.tr.d.p < 1) warn = true; }
     if (warn) L.b = "To'xtat!"; const s = !!g?.sub, key = Object.values(L).join('|') + warn + s; if (key === this.key) return; this.key = key; this.root.classList.toggle('sb', s); if (s) { this.I.vd.clear(); } for (const k of Object.keys(L) as TK[]) { const e = this.b[k]; e.querySelector('span')!.textContent = L[k]; e.style.display = L[k] ? '' : 'none'; } this.b.b.classList.toggle('warn', warn);

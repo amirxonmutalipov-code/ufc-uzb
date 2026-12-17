@@ -89,7 +89,7 @@ hole=ss(.0,.5,lip); beard=np.maximum(beard*ss(.036,.030,np.hypot(ax*.95,(y-my)*1
 # qosh
 bx=ax-.033;by=ey+.0195+.0035*ss(-.02,.012,bx)-.0075*ss(.008,.028,bx);bh=.0062*ss(-.027,-.014,bx)*ss(.03,.004,bx)+.0012
 st=noise(1,12,(900,260,200))+.5*noise(1,13,(500,900,200))
-brow=ss(1.25,.35,np.abs(y-by)/bh)*(ax>.009)*(ax<.064)*(zc>ez-.03)*np.clip(.95+.9*st,0,1)
+brow=ss(1.25,.35,np.abs(y-by)/bh)*(ax>.009)*(ax<.057)*(zc>ez-.03)*np.clip(.95+.9*st,0,1)
 # yorqinlik
 lum=.5+.07*big+.055*mid+.05*fine
 fr=ss(.30,.40,noise(260,14))*.5+ss(.36,.42,noise(90,15))*.6 # sepkil, xol
@@ -114,3 +114,29 @@ sv=lambda *c:np.dstack([np.clip(c[2],0,1),np.clip(c[1],0,1),np.clip(c[0],0,1)])*
 w=lambda f,im,q,s:cv2.imwrite(f,cv2.resize(im.astype(np.uint8),(s,s),interpolation=cv2.INTER_AREA),[cv2.IMWRITE_JPEG_QUALITY,q])
 w('src/data/skin.jpg',sv(lum,.5+red*.5,aoT),86,2048);w('src/data/surf.jpg',sv(relief,rough,brow),80,2048);w('src/data/hair.jpg',sv(hair,beard,lip),84,1024)
 q=np.load('/tmp/mouth.npy');o=np.argsort(q[:,0]);q=q[o][::max(1,len(q)//40)];print(ey,ez,np.round(q-[ey,ez,0],4).tolist())
+
+# tatuirovka niqoblari: girih yulduzlari, lentalar, qanotli naqsh (hammasi asl chizma)
+def star(u,v,r):
+    a=np.maximum(np.abs(u),np.abs(v));b=np.maximum(np.abs(u+v),np.abs(u-v))/np.sqrt(2);d=np.minimum(a,b);return d-r*.72
+ln=lambda d,w:ss(w,w*.45,np.abs(d))
+JJ={k:np.array(v) for k,v in J['joints'].items()}
+def arm(sx):
+    a=JJ['uarmAL']*[sx,1,1];b=JJ['handL']*[sx,1,1];q=p-a;dr=(b-a)/np.linalg.norm(b-a);tt=(q@dr)/np.linalg.norm(b-a);rd=q-dr*(q@dr)[...,None];e1=np.cross(dr,[0,0,1]);e1/=np.linalg.norm(e1);e2=np.cross(dr,e1)
+    return tt,np.arctan2(rd@e2,rd@e1),(x*sx>.17)&(np.linalg.norm(rd,axis=-1)<.12)
+def sleeve(sx,t0,t1):
+    tt,an,m=arm(sx);L=.56;u=an/np.pi*3;v=tt*L/.045;f=lambda k:np.mod(k,1)-.5
+    g=np.maximum(ln(star(f(u),f(v),.42),.07),ln(star(f(u),f(v),.2),.08));g=np.maximum(g,ln(star(f(u+.5),f(v+.5),.22),.06));e=ss(t0,t0+.02,tt)*ss(t1,t1-.02,tt);b=np.maximum(ln(tt-t0-.012,.008),ln(tt-t1+.012,.008));return np.maximum(g*e,b)*m
+def bands(sx,cs,w):
+    tt,an,m=arm(sx);o=np.zeros((S,S),np.float32)
+    for c in cs: o=np.maximum(o,ss(w,w*.85,np.abs(tt-c+.010*np.abs(np.mod(an/np.pi*5,2)-1))))
+    return o*m
+fr=n[...,2]>.15;bk=n[...,2]<-.1;cy=JJ['uarmAL'][1]-.09
+def med(cx,c_y,r,side): # medalon
+    u,v=(x-cx)/r,(y-c_y)/r;R=np.hypot(u,v);a=np.arctan2(v,u);o=np.maximum(ln(star(u,v,.8),.05),ln(star(u,v,.5),.05));o=np.maximum(o,ln(R-1,.045));o=np.maximum(o,(R<1.28)*(R>1.08)*(np.abs(np.mod(a/np.pi*12,1)-.5)<.28));o=np.maximum(o,R<.14);return o*side*(np.abs(y-c_y)<r*1.4)
+def wing(side):
+    ux=ax/.17;vy=(y-(cy-.02))/.15;o=np.zeros((S,S),np.float32)
+    for k in range(7): o=np.maximum(o,ln(vy-(.55-.17*k)-.55*(1-ux)**2*(1-k*.1)+.9*(ux-.55)**2,.045)*(ux>.12)*(ux<1-.07*k))
+    return o*side*(ax<.19)
+D_={'a':np.maximum(sleeve(1,.02,.62),0),'b':np.maximum(med(.085,cy-.005,.062,fr),bands(-1,[.30,.36,.80],.016)),'c':np.maximum(wing(bk),sleeve(-1,.45,.93)),'d':np.maximum(np.maximum(sleeve(1,.0,.93),sleeve(-1,.0,.93)),med(0,cy+.02,.05,fr)),'e':bands(1,[.20,.27,.34],.02)}
+row=[cv2.resize((np.clip(v,0,1)*235).astype(np.uint8),(1024,1024),interpolation=cv2.INTER_AREA) for v in D_.values()]
+for k,im in zip(D_,row): cv2.imwrite(f'src/data/tat_{k}.jpg',im,[cv2.IMWRITE_JPEG_QUALITY,62])

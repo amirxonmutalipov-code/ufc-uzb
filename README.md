@@ -3,10 +3,11 @@
 Brauzerda ishlaydigan 3D MMA jang o'yini. Kompyuterda ham, telefonda ham ishlaydi. `index.html` faylini brauzerda oching, o'rnatish kerak emas.
 
 ## Rejimlar
+- **Karyera:** o'z jangchingizni yarating, mashq qiling, 12-o'rindan jahon chempionigacha ko'tariling, 3 ta kamar.
 - **Tez jang:** 12 jangchi, 5 daraja, 3 yoki 5 raund.
 - **Mashq:** boshqaruvni o'rgatadigan 10 vazifa.
 
-Karyera, turnir va chempionlik rejimlari hali yo'q.
+Turnir rejimi hali yo'q.
 
 ## Boshqaruv
 | Tugma | Tik turganda | Yerda (parter) |

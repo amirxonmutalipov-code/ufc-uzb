@@ -157,7 +157,7 @@ export class FighterModel {
     }; m.customProgramCacheKey = () => key; return m;
   }
   private skinMat() {
-    const m = new T.MeshStandardMaterial({ roughness: 0.5, bumpMap: TX!.surf, bumpScale: 1.1, envMapIntensity: 0.75 });
+    const m = new T.MeshStandardMaterial({ roughness: 0.5, bumpMap: TX!.surf, bumpScale: 1.55, envMapIntensity: 1.05 });
     return this.patch(m, 'skin', '', f => f.replace('#include <color_fragment>', `
       vec4 sk=texture2D(tSkin,vU); vec4 hr=texture2D(tHair,vU); vec4 wd=texture2D(tWound,vU); vec4 sf=texture2D(tSurf,vU);
       float gl=smoothstep(.40,.46,vGlove)*uBare; float ao=sk.b; float red=(sk.g-.5)*2.;
@@ -174,7 +174,7 @@ export class FighterModel {
       float bl=smoothstep(.10,.45,wd.r+ (st-.5)*.06); c=mix(c,vec3(.26,.010,.008),bl*.92);
       vec3 gc=uGlove*(.8+.4*sf.r); float band=smoothstep(.50,.52,vGlove)*(1.-smoothstep(.60,.62,vGlove)); gc=mix(gc,uTrim,band*.0);
       c=mix(c,gc,gl); float slv=uSlv.z>.5&&uSlv.z<1.5?step(abs(vRest.y-uSlv.x),.068):uSlv.z>1.5?step(abs(vRest.y-uSlv.y-.035),.045):0.; c=mix(c,vec3(.022,.022,.026)*(1.+.5*sin(vRest.y*900.)),slv*step(abs(vRest.x),.42)*uBare); diffuseColor.rgb=c;`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=roughness; { float bead=smoothstep(.62,.95,h21(floor(vU*900.)))*uSweat; roughnessFactor=mix(.56+(sf.g-.5)*.5-uSweat*.20-bead*.16,.42,gl); roughnessFactor=mix(roughnessFactor,.22,bl*.8); roughnessFactor=mix(roughnessFactor,.85,clamp(hairA,0.,1.)); roughnessFactor=clamp(roughnessFactor,.16,1.);} `)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=roughness; { float bead=smoothstep(.62,.95,h21(floor(vU*900.)))*uSweat; roughnessFactor=mix(.47+(sf.g-.5)*.5-uSweat*.20-bead*.16,.42,gl); roughnessFactor=mix(roughnessFactor,.22,bl*.8); roughnessFactor=mix(roughnessFactor,.85,clamp(hairA,0.,1.)); roughnessFactor=clamp(roughnessFactor,.16,1.);} `)
       .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse*=mix(1.,ao,.8); reflectedLight.indirectSpecular*=ao*ao; reflectedLight.directSpecular*=mix(.55,1.,ao);`), true);
   }
   private shorts(g: Geo, J: Body['joints']) {

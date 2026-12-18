@@ -11,7 +11,7 @@ export class Visual {
   }
   clean() { this.m.wounds.wipe(.28); }
   update(dt: number, look: T.Vector3) {
-    const a = this.a, ko = a.state === 'ko' || a.state === 'fall' && a.koPending; this.blink -= dt; if (this.blink < 0) this.blink = 1.5 + Math.random() * 3.5; const bl = this.blink < .12 ? 1 : 0; this.bv = damp(this.bv, ko ? .95 : Math.max(bl, a.rocked > 0 ? .35 : 0), ko ? 8 : 40, dt); this.pain = damp(this.pain, a.act && !a.act.done ? .35 : 0, 2.4, dt); this.open = damp(this.open, ko ? .5 : clamp((a.tired - .35) * .7) * (.6 + .4 * Math.sin(a.breath * 2)), 6, dt); this.m.setFace(this.bv, this.open, clamp(this.pain)); this.m.U.uSweat.value = clamp(a.heat * 1.6 + .08); this.m.U.uFlush.value = clamp(a.heat * 1.1); this.m.lookAt(v.copy(look).sub(a.rig.j.headC).normalize()); this.m.sync();
+    const a = this.a, ko = a.state === 'ko' || a.state === 'fall' && a.koPending; this.blink -= dt; if (this.blink < 0) this.blink = 1.5 + Math.random() * 3.5; const bl = this.blink < .12 ? 1 : 0; this.bv = damp(this.bv, ko ? .95 : Math.max(bl, a.rocked > 0 ? .35 : 0), ko ? 8 : 40, dt); this.pain = damp(this.pain, a.act && !a.act.done ? .35 : 0, 2.4, dt); this.open = damp(this.open, ko ? .5 : clamp((a.tired - .35) * .7) * (.6 + .4 * Math.sin(a.breath * 2)), 6, dt); this.m.setFace(this.bv, this.open, clamp(this.pain)); this.m.U.uSweat.value = clamp(a.heat * 1.6 + .3); this.m.U.uFlush.value = clamp(a.heat * 1.1); this.m.lookAt(v.copy(look).sub(a.rig.j.headC).normalize()); this.m.sync();
   }
   dispose() { this.m.dispose(); }
 }

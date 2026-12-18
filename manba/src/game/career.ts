@@ -1,4 +1,4 @@
-import { ROSTER, byId, Fighter, Stats, Style } from '../fighter/roster'; import type { Look } from '../fighter/model'; import type { Match } from '../combat/match'; import { clamp } from '../core/math';
+import { ROSTER, byId, Fighter, Stats, Style, DIVS } from '../fighter/roster'; import type { Look } from '../fighter/model'; import type { Match } from '../combat/match'; import { clamp } from '../core/math';
 /** Karyera mantig'i: reyting, mashq, shartnoma shartlari, kamarlar. Grafikadan mustaqil. */
 const K = 'temir-qafas-karyera-1';
 export const STAT: [keyof Stats, string][] = [['kuch', 'Kuch'], ['tezlik', 'Tezlik'], ['chidam', 'Chidam'], ['boks', 'Boks'], ['kik', 'Tepki'], ['kurash', 'Kurash'], ['grappling', 'Yer'], ['himoya', 'Himoya']];
@@ -37,7 +37,13 @@ export function offers(c: Career) {
 }
 /** raqib kuchi karyera bosqichiga qarab o'sadi */
 export function opponent(c: Career, o: Offer): { f: Fighter; level: number } {
-  const f = byId(o.id), k = clamp((12 - o.rank) / 12), again = (c.beat[o.id] ?? 0) * .02 + (c.rank === 0 ? .04 + c.def * .015 : 0); const m = .76 + .22 * k + again; const s = Object.fromEntries(Object.entries(f.s).map(([n, x]) => [n, n === 'jag' ? x : clamp(x * m, 40, 99)])) as unknown as Stats; const level = c.rank === 0 ? 4 : o.rank > 9 ? 0 : o.rank > 6 ? 1 : o.rank > 3 ? 2 : o.rank > 0 ? 3 : 4; return { f: { ...f, s, cm: f.cm }, level };
+  const f = byId(o.id), k = clamp((12 - o.rank) / 12), again = (c.beat[o.id] ?? 0) * .02 + (c.rank === 0 ? .04 + c.def * .015 : 0); const m = .76 + .22 * k + again; const s = Object.fromEntries(Object.entries(f.s).map(([n, x]) => [n, n === 'jag' ? x : clamp(x * m, 40, 99)])) as unknown as Stats; const level = c.rank === 0 ? 4 : o.rank > 9 ? 0 : o.rank > 6 ? 1 : o.rank > 3 ? 2 : o.rank > 0 ? 3 : 4; return { f: sameWeight(c, { ...f, s, cm: f.cm }), level };
+}
+/** karyerada hamma raqib o'yinchi bilan bir vaznda: boshqa vazndagi jangchi shu vaznga mos gavdada chiqadi */
+export function sameWeight(c: Career, f: Fighter): Fighter {
+  const my = byId(c.body); if (f.div === my.div) return f;
+  const pool = ROSTER.filter(x => x.div === my.div && x.id !== c.body).sort((a, x) => Math.abs(a.cm - f.cm) - Math.abs(x.cm - f.cm)), h = [...f.id].reduce((a, ch) => a + ch.charCodeAt(0), 0), b = pool.length ? pool[h % Math.min(pool.length, 3)] : my; // bo'yiga yaqin gavdalardan biri, hammasi bir xil bo'lmasin
+  return { ...f, body: b.id, div: my.div, kg: b.kg, cm: b.cm, reach: b.reach };
 }
 export function me(c: Career): Fighter { const b = byId(c.body); return { ...b, id: 'me', body: c.body, name: c.name, nick: c.belts.includes(2) ? 'Jahon chempioni' : c.belts.includes(1) ? "O'zbekiston chempioni" : c.belts.includes(0) ? 'Shahar chempioni' : 'Yangi nom', nat: "O'ZB", south: c.south, style: c.style, rec: `${c.rec.w}-${c.rec.l}`, s: { ...c.s }, subs: ['rnc', 'armbar', 'americana', 'kimura', 'triangle', 'guillotine'], look: c.look, desc: '' }; }
 export const stars = (k: TrainKind, sc: number) => TRAIN[k].goal.filter(g => sc >= g).length;

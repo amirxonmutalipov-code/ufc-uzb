@@ -83,7 +83,7 @@ mo=np.sqrt((ax/.0285)**2+((y-my+.0005)/np.where(y>my,.0098,.0128))**2);front=zc>
 beard*=1-ss(1.10,.94,mo)*front
 beard*=1-.75*ss(1.0,.4,np.hypot((ax-.019)/.010,(y-my+.0165)/.007))*front  # lab ostining ikki yoni
 fil=ss(.0035,.0010,ax)*(y>my+.006)*(y<my+.018)*front;beard*=1-.8*fil
-beard=np.clip(beard,0,1)
+beard=np.clip(beard,0,1)*(y>ey-.16)*(y<ey+.06)*(ax<.085)  # faqat yuzda: boshqa UV bo'laklariga tushmasin
 bx=np.clip((ax-.011)/.041,0,1);by=ey+.0155+.0062*np.sin(bx*2.35)-.0045*bx**3;bh=(.0046*ss(-.12,.10,bx+.02)*(1-bx**1.6)+.0011)
 st=noise(1,12,(760,300,200))+.5*noise(1,13,(1100,700,200))
 brow=ss(1.45,.45,np.abs(y-by)/bh)*ss(.0085,.0125,ax)*ss(.0545,.0495,ax)*(zc>ez-.04)*np.clip(.95+.75*st,0,1)

@@ -205,7 +205,7 @@ export class Actor {
         // masofa va charchoq: qo'llar tushadi, nafas
         const tr = this.tired; if (!b) { g[P.handL + 1] -= tr * 0.09; g[P.handR + 1] -= tr * 0.07; } g[P.chest + 1] += tr * 0.10;
         // jangchining tirik turishi: haqiqiy bokschining harakatidan olingan to'lqin
-        const act = 1 - tr * 0.45; sample(clipOf('stance', this.south), this.lx + this.time * 14.6 * (0.8 + 0.35 * this.stat('tezlik')), true, rl); const lq = act * (b ? 0.45 : 0.85); for (let i = 0; i < P.footL; i++) g[i] += rl[i] * (i < 3 ? 0.8 : i < P.handL ? 0.75 : i < P.elbL ? 0.7 : 0.4) * lq; g[1] -= 0.01 * clamp(this.mv.length());
+        const act = 1 - tr * 0.45; sample(clipOf('stance', this.south), this.lx + this.time * 14.6 * (0.8 + 0.35 * this.stat('tezlik')), true, rl); const lq = act * (b ? 0.45 : 0.85); for (let i = 0; i < P.footL; i++) g[i] += rl[i] * (i < 3 ? 0.8 : i < P.handL ? 0.7 : i < P.elbL ? 0.38 : 0.2) * lq; g[1] -= 0.01 * clamp(this.mv.length());
         if (this.slipT > 0) { const q = smooth(clamp(this.slipT / 0.18)) * smooth(clamp((0.42 - this.slipT) / 0.07 + 0.2)); k = 520; g[0] += this.slip * 0.17 * q; g[P.chest + 2] -= this.slip * 0.42 * q; g[1] -= (0.07 + this.duck * 0.24) * q; g[P.chest + 1] += (0.10 + this.duck * 0.30) * q; g[P.head + 1] -= this.duck * 0.25 * q; g[2] -= this.duck * 0.03; }
         if (this.rocked > 0) { const q = clamp(this.rocked); g[1] -= 0.09 * q; g[0] += Math.sin(this.time * 7) * 0.07 * q; g[P.chest + 2] += Math.sin(this.time * 5.3) * 0.15 * q; g[P.head + 1] += 0.15 * q; g[P.handL + 1] -= 0.1 * q; g[P.kneL] -= 0.3 * q * Math.sin(this.time * 9); }
         if (this.legs < 55) g[P.hipR + 2] += (this.south ? -1 : 1) * 0.07 * (1 - this.legs / 55);

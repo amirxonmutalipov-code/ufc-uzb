@@ -37,9 +37,9 @@ export function chestSpace(x: number, y: number, z: number, yaw: number): V { co
 const HY = -0.60, CY = -0.16, T = HY + CY;
 export const STANCE: Pose = mk({
   hip: [-0.01, 0.865, -0.03], hipR: [HY, 0.13, 0], chest: [CY, 0.30, 0.0], head: [-T * 0.95, -0.06, 0],
-  handL: chestSpace(0.10, 0.30, 0.36, T), handR: chestSpace(-0.085, 0.325, 0.20, T),
+  handL: chestSpace(0.115, 0.30, 0.34, T), handR: chestSpace(-0.135, 0.31, 0.17, T),
   elbL: chestSpace(0.05, -1, -0.35, T), elbR: chestSpace(-0.12, -1, -0.45, T),
-  footL: [0.12, 0.085, 0.31], footR: [-0.15, 0.10, -0.31], kneL: [0.22, 0, 1], kneR: [-0.42, 0, 1],
+  footL: [0.13, 0.085, 0.31], footR: [-0.16, 0.10, -0.31], kneL: [0.42, 0, 1], kneR: [-0.62, 0, 1],
   fL: [-0.25, 0], fR: [-0.85, 0.26], roll: [-0.35, 0.35],
 });
 export const BLOCK_HIGH = mk({ handL: chestSpace(0.095, 0.44, 0.20, T), handR: chestSpace(-0.095, 0.44, 0.19, T), elbL: chestSpace(0.15, -1, 0.5, T), elbR: chestSpace(-0.15, -1, 0.5, T), chest: [CY, 0.27, 0], head: [-T * 0.9, 0.12, 0] }, STANCE);

@@ -1,4 +1,6 @@
+import { makeBelt, Belt } from './belt';
 import * as T from 'three';
+const bp = new T.Vector3(), bp2 = new T.Vector3(), bq = new T.Quaternion(), bq2 = new T.Quaternion(), bs = new T.Vector3();
 import { BONES, BI, vmap, uv, tri, bodyTris, skinIdx, skinW, glove, expr, Body } from './bodydata';
 import { Rig } from './rig';
 import skinUrl from '../data/skin.jpg'; import surfUrl from '../data/surf.jpg'; import hairUrl from '../data/hair.jpg';
@@ -27,6 +29,7 @@ T.ShaderChunk.skinning_vertex = `#ifdef USE_SKINNING
  transformed = qrot(dqR, transformed) + 2.*(dqR.w*dqD.xyz - dqD.w*dqR.xyz + cross(dqR.xyz,dqD.xyz));
 #endif`;
 export interface Look {
+  /** chempionlik kamari (faqat menyu va marosimda) */ belt?: number;
   skin: string; hair: string; hairLen: number; hairDens: number; beard: number; beardLen: number; eye: string;
   shorts: string; trim: string; glove: string; tattoo?: 'a' | 'b' | 'c' | 'd' | 'e'; fade?: number; cutH?: 'oddiy' | 'mohok' | 'qator' | 'jingalak' | 'tugun'; len?: 0 | 1 | 2; pat?: 0 | 1 | 2 | 3; sleeve?: 0 | 1 | 2;
 }
@@ -102,9 +105,11 @@ export type Outfit = 'fighter' | 'referee' | 'crowd';
 export class FighterModel {
   group = new T.Group(); skeleton: T.Skeleton; bones: T.Bone[]; wounds: WoundMap; U: Record<string, T.IUniform>;
   private eyes: T.Mesh[] = []; private eyeU: { uLook: { value: T.Vector3 } }; mats: T.Material[] = [];
-  meshes: T.SkinnedMesh[] = [];
+  meshes: T.SkinnedMesh[] = []; private rest!: Float32Array; belt: Belt | null = null; beltHold: T.Matrix4 | null = null;
+  /** kamar taqish (tier: 0 shahar, 1 O'zbekiston, 2 jahon, 3 turnir), null: yechish */
+  setBelt(tier: number | null) { if (this.belt) { this.group.remove(this.belt.g); this.belt.g.traverse(o => (o as T.Mesh).geometry?.dispose()); this.belt = null; } if (tier === null) return; const J = this.rig.body.joints; this.belt = makeBelt(this.rest, J.hips.x, J.hips.y, tier); this.group.add(this.belt.g); this.sync(); }
   constructor(public rig: Rig, public look: Look, public outfit: Outfit = 'fighter', quality = 1) {
-    const g = geo(rig.id, rig.body), J = rig.body.joints;
+    const g = geo(rig.id, rig.body), J = rig.body.joints; this.rest = g.pos;
     this.bones = BONES.map((_, i) => { const b = new T.Bone(); b.matrixAutoUpdate = false; b.matrixWorldAutoUpdate = false; return b; });
     this.skeleton = new T.Skeleton(this.bones, BONES.map(() => new T.Matrix4()));
     const rg = rig; this.skeleton.update = function (this: T.Skeleton) { const M = this.boneMatrices!; for (let i = 0; i < BONES.length; i++) { const q = rg.quat[i], p = rg.pos[i], r = rg.rest[i]; dt.copy(r).applyQuaternion(q).negate().add(p); const o = i * 16; M[o] = q.x; M[o + 1] = q.y; M[o + 2] = q.z; M[o + 3] = q.w; M[o + 4] = .5 * (dt.x * q.w + dt.y * q.z - dt.z * q.y); M[o + 5] = .5 * (-dt.x * q.z + dt.y * q.w + dt.z * q.x); M[o + 6] = .5 * (dt.x * q.y - dt.y * q.x + dt.z * q.w); M[o + 7] = -.5 * (dt.x * q.x + dt.y * q.y + dt.z * q.z); } if (this.boneTexture) this.boneTexture.needsUpdate = true; };
@@ -139,6 +144,7 @@ export class FighterModel {
       s.fragmentShader = 'varying vec3 vP; uniform vec3 uIris,uLook;\n' + s.fragmentShader.replace('#include <color_fragment>', `float d=acos(clamp(dot(normalize(vP),normalize(uLook)),-1.,1.)); vec3 w=vec3(.50,.46,.43); w=mix(w,vec3(.45,.2,.17),smoothstep(.7,1.5,d)*.6);
         vec3 ir=uIris*(.55+.9*smoothstep(.2,.45,d)); ir*=1.-.75*smoothstep(.42,.50,d); vec3 c=mix(ir,w,smoothstep(.47,.53,d)); c*=smoothstep(.17,.215,d)*.97+.03; diffuseColor.rgb=c*.8;`); };
     for (const e of rig.body.eyes) { const m = new T.Mesh(new T.SphereGeometry(rig.body.eyeR * 0.985, 20, 14), em); m.matrixAutoUpdate = false; m.userData.e = e; this.eyes.push(m); this.group.add(m); }
+    if (look.belt !== undefined) this.setBelt(look.belt);
     this.sync();
   }
   private geom(pos: Float32Array, nor: Float32Array, idx: number[]) {
@@ -222,6 +228,8 @@ export class FighterModel {
   lookAt(dir: T.Vector3) { const q = this.rig.quat[BI.head]; this.eyeU.uLook.value.copy(dir).applyQuaternion(tq.copy(q).invert()); const l = this.eyeU.uLook.value.normalize(); l.x = clamp(l.x, -0.4, 0.4); l.y = clamp(l.y, -0.3, 0.3); l.z = Math.max(0.8, l.z); }
   sync() {
     for (let i = 0; i < this.bones.length; i++) this.rig.matrix(i, this.bones[i].matrixWorld);
+    if (this.belt) { if (this.beltHold) this.belt.g.matrix.copy(this.beltHold); else { // bel tos va umurtqa orasida: ikkalasining o'rtachasi
+      this.bones[BI.hips].matrixWorld.decompose(bp, bq, bs); this.bones[BI.spine].matrixWorld.decompose(bp2, bq2, bs); bp.lerp(bp2, 0.45); bq.slerp(bq2, 0.45); this.belt.g.matrix.compose(bp, bq, bs.set(1, 1, 1)); } }
     const h = this.bones[BI.head].matrixWorld; for (const e of this.eyes) { e.matrix.copy(h).multiply(tm.makeTranslation(e.userData.e.x, e.userData.e.y, e.userData.e.z)); }
   }
   /** dunyo nuqtasiga eng yaqin teri nuqtasi: jarohat aynan zarba tekkan joyga tushadi */

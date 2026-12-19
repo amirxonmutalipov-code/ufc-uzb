@@ -11,6 +11,7 @@ export class Hud {
   begin(m: Match, o: { a: Fighter; b: Fighter; practice?: boolean }) { [o.a, o.b].forEach((f, i) => this.p[i].n.textContent = f.name); this.root.classList.toggle('prac', !!o.practice); this.ban.classList.remove('on'); this.feed.innerHTML = ''; void m; }
   /** kombo hisoblagichi: nechta zarba ketma-ket tushdi va kombo nomi */
   combo(n: number, name: string, broke: boolean) { this.cmb.innerHTML = ''; const b = document.createElement('b'), s = document.createElement('span'); b.textContent = broke ? "To'sildi" : `${n} ZARBA`; s.textContent = name; this.cmb.append(b, s); this.cmb.classList.toggle('br', broke); this.cmb.classList.remove('on'); void this.cmb.offsetWidth; this.cmb.classList.add('on'); this.cmT = broke ? .7 : 1.4; }
+  unban() { this.ban.classList.remove('on'); this.bt = 0; }
   show(b: boolean) { this.root.classList.toggle('on', b); } replay(b: boolean) { this.rep.classList.toggle('on', b); if (b) { this.root.classList.remove('on'); this.ban.classList.remove('on'); } }
   banner(a: string, b: string, t = 1.5) { this.ban.innerHTML = ''; const h = document.createElement('b'), s = document.createElement('span'); h.textContent = a; s.textContent = b; this.ban.append(h, s); this.ban.classList.add('on'); this.bt = t; }
   toast(s: string) { this.ts.textContent = s; this.ts.classList.add('on'); this.tt = 1.3; }

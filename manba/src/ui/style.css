@@ -90,3 +90,4 @@ body:not(.tch) .bar{width:min(560px,46cqw);opacity:.92}body:not(.tch) .zs i::bef
 .cmb.br b{color:#9aa0a6;font-size:clamp(22px,4.4cqh,36px)}@keyframes cmbp{0%{transform:scale(1.25)}100%{transform:none}}
 body.tch .cmb{top:24%}
 .cmbk{font:700 17px/1.2 var(--b);color:#e9b11f}
+.rk .up{color:#5fd08a;font-style:normal;font-size:.8em}.rk .dn{color:#e2391f;font-style:normal;font-size:.8em}

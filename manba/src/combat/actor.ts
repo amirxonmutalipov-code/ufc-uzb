@@ -40,7 +40,7 @@ export class Actor {
     const m = MOVES[id]; if (!m) return false;
     if (!this.canAct) { if (this.act && this.free) { this.act.buffered = id; } return false; }
     const mir = this.south, limb = mir ? (m.limb.slice(0, 4) + (m.limb[4] === 'L' ? 'R' : 'L')) as Limb : m.limb; const isCombo = this.time - this.lastStrike < 0.55; this.combo = isCombo ? this.combo + 1 : 1;
-    const k = 1 / this.speedK() * (isCombo && m.kind === 'musht' ? 0.86 : 1), q = (m.kind === 'tepki' || m.kind === 'tizza' ? this.stat('kik') : this.stat('boks'));
+    const k = 1 / this.speedK() * (isCombo ? m.kind === 'musht' ? 0.86 : 0.93 : 1), q = (m.kind === 'tepki' || m.kind === 'tizza' ? this.stat('kik') : this.stat('boks'));
     const a: Act = { m, t: 0, tw: m.t[0] * k, th: (m.t[0] + m.t[1]) * k, tr: m.t[2] * k, hitT: -1, done: false, target: new Vector3(), p0: new Vector3(), c1: new Vector3(), last: new Vector3(), mir, limb, zone: m.zone, prevC: [], q, yaw0: this.rig.yaw, buffered: null, spin: 0 };
     if (m.clip) { a.tw *= 1.2; a.th = a.tw + m.t[1] * k * 1.06; a.tr *= m.kind === 'tepki' ? 1.25 : 1.4; } a.p0.copy(this.rig.j[limb]); if (this.act) { if (this.act.limb.startsWith('foot')) this.landFoot(this.act.limb[4] as 'L' | 'R'); this.keep(); } this.act = a; this.aim(a, 1); this.block = null; this.slipT = Math.min(this.slipT, 0.08); this.lastStrike = this.time + a.th; this.stats.thrown++; this.useStam(m.stam * (this.stamMax < 60 ? 1.1 : 1)); return true;
   }
@@ -148,7 +148,7 @@ export class Actor {
   missed() { if (this.slipT > 0 || this.duck > 0.3) { this.counterT = this.time; this.dodged++; this.gain(10); } }
   private land(a: Act, c: { part: string; zone: Zone; pos: Vector3; blocked: boolean }, sp: number, dir: Vector3, ext: number) {
     const o = this.opp, m = a.m; const ref = m.kind === 'tepki' ? 13 : m.kind === 'musht' ? 11 : 8; const spd = clamp(sp / ref, 0.45, 1.25), counter = this.time - this.counterT < 0.75 || (o.act !== null && !o.act.done && o.act.t > 0.05);
-    let d = m.dmg * 1.1 * spd * (0.55 + 0.55 * ext) * (0.22 + 0.92 * this.stat('kuch')) * (0.8 + 0.25 * a.q) * (0.62 + 0.38 * smooth(this.stam / 50)) * this.rng.range(0.85, 1.15); if (counter) d *= 1.35;
+    let d = m.dmg * 1.1 * spd * (0.55 + 0.55 * ext) * (0.22 + 0.92 * this.stat('kuch')) * (0.8 + 0.25 * a.q) * (0.62 + 0.38 * smooth(this.stam / 50)) * this.rng.range(0.85, 1.15); if (counter) d *= 1.35; if (this.combo >= 3) d *= 1 + Math.min(0.18, (this.combo - 2) * 0.06); // kombo davomidagi zarba kuchliroq
     if (o.mv.dot(v.set(Math.sin(this.rig.yaw), 0, Math.cos(this.rig.yaw))) < -0.4) d *= 1.15; // raqib oldinga kelayotgan edi
     let bl = c.blocked || (o.block === c.zone && o.state === 'stand' && !o.act); const parry = bl && o.time - o.parryT < 0.2 && m.kind === 'musht';
     if (c.blocked && o.block === null) d *= 0.35; else if (bl) d *= parry ? 0 : 0.22; if (o.block === 'head' && c.zone === 'body') d *= 1.1;

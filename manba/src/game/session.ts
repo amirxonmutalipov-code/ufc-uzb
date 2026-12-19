@@ -4,10 +4,28 @@ export interface World { arena: Arena; fx: Fx; cam: CameraRig; snd: Sound; inp: 
 export interface SessionOpts { a: Fighter; b: Fighter; level: number; rounds: number; mins: number; practice?: boolean; demo?: boolean; skipIntro?: boolean; theme?: number; energy?: number; line?: string; train?: TrainKind; onTrain?: (score: number) => void; career?: unknown }
 type Stage = 'intro' | 'live' | 'rest' | 'ko' | 'replay' | 'result';
 const v = new T.Vector3(), w = new T.Vector3(); const NB = BONES.length, FS = NB * 7 * 2;
+/** tushgan zarbalar ketma-ketligiga qarab kombo nomi */
+export function comboName(c: string[]): string {
+  const K = (x: string) => MOVES[x].kind, p = c.filter(x => K(x) === 'musht').length, last = c[c.length - 1], j = c.join(' ');
+  if (/^(jab|jabB) (cross|crossB)$/.test(j)) return 'Bir-ikki';
+  if (/^jab cross hookL$/.test(j)) return 'Bir-ikki-uch';
+  if (/^jab cross hookL cross$/.test(j)) return "To'rtlik";
+  if (K(last) === 'tepki' && last.startsWith('low') && p >= 2) return 'Gollandcha kombo';
+  if (K(last) === 'tepki' && last.startsWith('high') && p >= 1) return 'Boshga tepki bilan yakun';
+  if (K(last) === 'tepki' && p >= 1) return 'Musht va tepki';
+  if (c.some(x => MOVES[x].zone === 'body') && MOVES[last].zone === 'head' && p >= 2) return 'Pastdan tepaga';
+  if (last === 'elbow') return 'Tirsak bilan yakun';
+  if (c.some(x => x.startsWith('upper')) && c.some(x => x.startsWith('hook'))) return 'Xuk va apperkot';
+  if (K(c[0]) === 'tepki' && K(last) === 'musht') return 'Tepki va musht';
+  if (c.every(x => K(x) === 'tepki')) return 'Tepkilar seriyasi';
+  return 'Seriya';
+}
 export const DRILLS: { s: string; k: (n: (a: Act) => string, tc: boolean) => string; ok: (e: string) => boolean }[] = [
   { s: 'Raqibga yaqinlashing', k: n => n('fwd'), ok: e => e === 'near' },
   { s: 'Musht tekkizing', k: n => n('punch'), ok: e => e === 'jab' || e === 'cross' || e.startsWith('hook') || e.startsWith('upper') },
-  { s: 'Ketma-ket urib, xuk chiqaring', k: n => `${n('punch')}, 3 marta tez`, ok: e => e === 'hookL' || e === 'hookR' },
+  { s: "Bir-ikki kombo: jeb va to'g'ri", k: n => `${n('punch')}, 2 marta tez`, ok: e => e === 'combo2' },
+  { s: 'Bir-ikki-uch: xuk bilan yakunlang', k: n => `${n('punch')}, 3 marta tez`, ok: e => e === 'combo3' },
+  { s: 'Gollandcha kombo: 2 musht, keyin oyoqqa tepki', k: (n, t) => t ? 'Musht, Musht, Tepki (pastga surib)' : `${n('punch')}, ${n('punch')}, kursor oyoqda ${n('kick')}`, ok: e => e === 'lowR' || e === 'lowL' },
   { s: 'Tanaga uring', k: (n, t) => t ? 'Musht ustida pastga suring' : `Kursor qorinda, ${n('punch')}`, ok: e => e === 'z:body' },
   { s: 'Oyoqqa teping', k: (n, t) => t ? 'Tepki ustida pastga suring' : `Kursor oyoqda, ${n('kick')}`, ok: e => e === 'lowR' || e === 'lowL' },
   { s: 'Boshga teping', k: (n, t) => t ? 'Tepki ustida tepaga suring' : `Kursor boshda, ${n('kick')}`, ok: e => e === 'highR' || e === 'highL' },
@@ -46,6 +64,28 @@ export class Session {
   // --- o'yinchi buyruqlari
   private pend: { id: string; t: number } | null = null; private tc = 0; private tl = -9; private kc = 0;
   /** bitta tugma = vaziyatga mos zarba, sal uzoq bo'lsa o'zi yaqinlashadi */
+  /** Kombo kitobi: musht va tepki tugmalarini ketma-ket bosish haqiqiy kombinatsiyaga aylanadi (yangi tugma yo'q).
+   *  Musht: 1 jeb, 2 to'g'ri, 3 chap xuk, 4 to'g'ri. Tepki: oxirgi musht qaysi qo'lda bo'lsa, qarama-qarshi oyoq bilan. Tepkidan keyingi musht to'g'ridan boshlanadi. */
+  private cs: string[] = []; private ct = -9;
+  private comboPick(k: 'p' | 'k', d: string, near: boolean, T: number): string {
+    if (T - this.ct > .95 || this.cs.length >= 5) this.cs = []; this.ct = T; const prev = this.cs[this.cs.length - 1], pn = this.cs.filter(x => MOVES[x].kind === 'musht').length;
+    let id: string;
+    if (k === 'p') {
+      const C = d === 'd' ? ['jabB', 'crossB', 'hookBL', 'hookBR'] : d === 'u' ? near ? ['upperR', 'hookL', 'upperL', 'hookR'] : ['jab', 'overhand', 'hookL', 'cross'] : near ? ['hookL', 'upperR', 'hookL', 'hookR'] : ['jab', 'cross', 'hookL', 'cross'];
+      const afterKick = prev && MOVES[prev].kind !== 'musht'; id = afterKick ? (near ? 'hookL' : d === 'd' ? 'crossB' : 'cross') : C[pn % C.length];
+      if (near && pn === 3 && d !== 'd') id = 'elbow';
+    } else {
+      const lastHand = prev ? MOVES[prev].limb.endsWith('R') ? 'R' : 'L' : (this.kc++ % 2 ? 'R' : 'L'); const side = prev ? (lastHand === 'R' ? 'L' : 'R') : lastHand;
+      id = near && d !== 'd' ? 'knee' : d === 'u' ? (prev && this.cs.length >= 3 && MOVES[prev].kind === 'musht' ? 'high' + side : !prev && this.kc % 5 === 4 ? 'spin' : 'high' + side) : d === 'd' ? 'low' + side : (this.W.inp.touch && !prev && this.kc % 4 === 2 ? 'teep' : 'mid' + side);
+    }
+    this.cs.push(id); return id;
+  }
+  private cl: string[] = []; private clT = -9;
+  private comboHit(id: string, blocked: boolean, hud: Hud) {
+    if (!MOVES[id] || this.m.g) { this.cl = []; return; } // yerdagi va klinchdagi zarbalar kombo hisobiga kirmaydi
+    const T = this.m.A.time; if (T - this.clT > 1.1) this.cl = []; this.clT = T; if (blocked) { if (this.cl.length >= 2) hud.combo(this.cl.length, comboName(this.cl), true); this.cl = []; return; }
+    this.cl.push(id); if (this.cl.length >= 2) { hud.combo(this.cl.length, comboName(this.cl), false); this.note('combo' + this.cl.length); if (this.o.train === 'qop' && this.cl.length >= 3) this.add(1); }
+  }
   private hitT(id: string) { const A = this.m.A, r = MOVES[id].range; if (A.dist() > r[1] + .02 && A.dist() < (this.W.inp.touch ? 4 : 2.6) && A.canAct) { this.toward(); this.pend = { id, t: .9 }; } else A.strike(id); }
   private toward() { const A = this.m.A; v.copy(A.opp.rig.root).sub(A.rig.root); A.dashCd = 0; A.dashTo(v.x, v.z); }
   /** Barcha harakatlar shu yerda: telefon va kompyuter bir xil ishlaydi */
@@ -56,8 +96,8 @@ export class Session {
       if (g) { if (g.sub) { if (k !== 'x' && !(k === 'b' && d0 === 't' && !tc)) { this.W.snd.ui(300 + g.sub.lock * 4); g.press(A); } continue; } const s = g.slots(A), body = tc ? d0 === 'd' : this.zone !== 'head';
         if (k === 'p') g.strike(A, d0 === 'u' || this.tc % 4 === 3 ? 'tirsak' : 'musht', this.tc++ % 2 ? 'R' : 'L', body || tc && g.guardOf.get(B) === 'head' ? 'body' : 'head'); else if (k === 'b') { if (d0 === 'd') g.defend(A); } else if (k === 'k') { if (s.kk === 'knee') g.strike(A, 'tizza', 'R', 'body'); else if (s.kk === 'sub') g.attempt(A, 'sub'); else this.W.hud.toast("Bu holatda bo'g'ib bo'lmaydi"); } else if (k === 'g') { if (!g.push(A) && s.g) g.attempt(A, s.gk); } else if (!g.push(A)) g.attempt(A, g.ground ? 'up' : 'esc'); continue; }
       if (k === 'x') continue; if (k === 'b') { if (m.shootT && m.shootT.by === B) { A.setBlock(null); m.sprawl(A); } else if (d0 === 't') { A.setBlock(null); A.dodge((['L', 'R', 'D'] as const)[this.kc++ % 3]); } continue; } if (B.state === 'down') { if (!m.pounce(A)) this.toward(); continue; }
-      const D = A.dist(), near = D < .78, d = tc ? d0 : k === 'k' ? this.zone === 'head' ? 'u' : this.zone === 'body' ? 't' : 'd' : this.zone === 'head' ? 't' : 'd'; if (k === 'p') { this.tc = T - this.tl < .9 ? this.tc + 1 : 0; this.tl = T; const C = d === 'd' ? ['jabB', 'crossB', 'hookBL', 'hookBR'] : d === 'u' ? near ? ['upperR', 'hookL', 'elbow'] : ['overhand', 'hookL'] : near ? ['hookL', 'upperR', 'hookR', 'elbow'] : ['jab', 'cross', 'hookL', 'overhand']; this.hitT(C[this.tc % C.length]); }
-      else if (k === 'k') { const n = this.kc++; this.hitT(near && d !== 'd' ? 'knee' : d === 'u' ? n % 4 === 3 ? 'spin' : n % 2 ? 'highL' : 'highR' : d === 'd' ? n % 2 ? 'lowL' : 'lowR' : tc ? ['lowR', 'midR', 'teep', 'midL'][n % 4] : ['midR', 'teep', 'midL'][n % 3]); }
+      const D = A.dist(), near = D < .78, d = tc ? d0 : k === 'k' ? this.zone === 'head' ? 'u' : this.zone === 'body' ? 't' : 'd' : this.zone === 'head' ? 't' : 'd'; if (k === 'p') { this.hitT(this.comboPick('p', d, near, T)); }
+      else if (k === 'k') { this.hitT(this.comboPick('k', d, near, T)); }
       else if (k === 'g') { if (D < .98) m.clinch(A); else if (!m.takedown(A, 'double') && A.canAct) this.toward(); }
     }
   }
@@ -87,7 +127,7 @@ export class Session {
   private buzz(ms: number) { if (this.W.inp.touch) try { navigator.vibrate?.(ms); } catch { /* */ } }
   private events() {
     const { snd, fx, arena, hud, cam } = this.W; const m = this.m; const ev = m.ev.splice(0); for (const e of ev as Ev[]) switch (e.t) {
-      case 'hit': { const h = e.h; (h.to === m.A ? this.va : this.vb).hit(h); snd.hit(h.dmg, h.kind, h.blocked, h.zone); if (h.dmg > 3) this.buzz(h.by === m.A ? 14 : 32); cam.shake = Math.max(cam.shake, clamp(h.dmg / 10) * (h.blocked ? .3 : 1)); if (!h.blocked) { arena.hype = Math.min(1, arena.hype + h.dmg * .022); fx.burst(h.pos, h.dir, 3 + h.dmg * .9 | 0, false, 1.6); if (h.zone === 'head' && (h.to.cut > .1 || h.crit || (h.to === m.A ? this.va : this.vb).nose)) fx.burst(h.pos, h.dir, h.dmg * 1.2 | 0, true); } if (h.dmg > 4 && !h.blocked) this.stopT = Math.min(.05, .012 + h.dmg * .003); snd.grunt(h.dmg, h.blocked); hud.hit(h, h.by === m.A); if (!this.o.practice) this.tal.hit(h); if (h.by.fireHit && !h.blocked) { m.slow = .38; cam.shake = 1; arena.hype = 1; fx.burst(h.pos, h.dir, 26, false, 3); hud.flash(); } if (this.o.train) { const t = this.o.train; if (h.by === m.A && !h.blocked) { if (t === 'qop' && (h.kind === 'musht' || h.kind === 'tirsak')) this.add(1); if (t === 'tepki' && (h.kind === 'tepki' || h.kind === 'tizza')) this.add(1); if (t === 'yer') this.add(1); } if (t === 'himoya' && h.by === m.B) this.add(h.blocked ? 1 : -1); } if (h.by === m.A) { if (!h.blocked) this.note(h.move); if (!h.blocked && h.zone === 'body') this.note('z:body'); } else if (h.blocked && m.A.block) this.note('blocked'); break; }
+      case 'hit': { const h = e.h; (h.to === m.A ? this.va : this.vb).hit(h); snd.hit(h.dmg, h.kind, h.blocked, h.zone); if (h.dmg > 3) this.buzz(h.by === m.A ? 14 : 32); cam.shake = Math.max(cam.shake, clamp(h.dmg / 10) * (h.blocked ? .3 : 1)); if (!h.blocked) { arena.hype = Math.min(1, arena.hype + h.dmg * .022); fx.burst(h.pos, h.dir, 3 + h.dmg * .9 | 0, false, 1.6); if (h.zone === 'head' && (h.to.cut > .1 || h.crit || (h.to === m.A ? this.va : this.vb).nose)) fx.burst(h.pos, h.dir, h.dmg * 1.2 | 0, true); } if (h.dmg > 4 && !h.blocked) this.stopT = Math.min(.05, .012 + h.dmg * .003); snd.grunt(h.dmg, h.blocked); hud.hit(h, h.by === m.A); if (!this.o.practice) this.tal.hit(h); if (h.by.fireHit && !h.blocked) { m.slow = .38; cam.shake = 1; arena.hype = 1; fx.burst(h.pos, h.dir, 26, false, 3); hud.flash(); } if (this.o.train) { const t = this.o.train; if (h.by === m.A && !h.blocked) { if (t === 'qop' && (h.kind === 'musht' || h.kind === 'tirsak')) this.add(1); if (t === 'tepki' && (h.kind === 'tepki' || h.kind === 'tizza')) this.add(1); if (t === 'yer') this.add(1); } if (t === 'himoya' && h.by === m.B) this.add(h.blocked ? 1 : -1); } if (h.by === m.A) this.comboHit(h.move, h.blocked, hud); if (h.by === m.A) { if (!h.blocked) this.note(h.move); if (!h.blocked && h.zone === 'body') this.note('z:body'); } else if (h.blocked && m.A.block) this.note('blocked'); break; }
       case 'rock': this.tal.rock(e.a); arena.hype = 1; m.slow = Math.min(m.slow, .5); break; case 'kd': this.tal.kd(e.a); arena.hype = 1; this.buzz(120); this.koAt = e.ko ? this.buf.length : this.koAt; cam.shake = 1; break; case 'thud': snd.thud(e.v); cam.shake = Math.max(cam.shake, .4); break; case 'msg': if (m.g?.sub && m.g.sub.t < .1 && e.by === m.g.sub.att && !this.o.practice) this.tal.sub(e.by); hud.msg(e.s, e.by ? (e.by === m.A ? 0 : 1) : -1, !!e.big); break; case 'horn': snd.horn(); break; case 'round': hud.banner(`${e.n}-RAUND`, e.n === m.o.rounds ? 'Oxirgi raund' : 'Jang!'); break; case 'td': arena.hype = Math.min(1, arena.hype + .4); snd.thud(4); this.tal.td(e.a); if (e.a === m.A) { this.note('td'); if (this.o.train === 'kurash') this.add(1); } break; case 'foul': hud.banner('FOUL', e.s); break; case 'step': if (Math.random() < .4) snd.step(); break; case 'resume': hud.banner('DAVOM', ''); break;
       case 'rest': this.stage = 'rest'; this.restT = 0; hud.rest(m); m.A.cancel(); m.B.cancel(); m.corners('sit'); arena.stools[0].position.set(-3.6, 0, .4); arena.stools[1].position.set(3.6, 0, -.4); arena.stools.forEach(s => s.visible = true); break;
       case 'end': if (this.o.practice) break; arena.hype = 1; this.stage = 'ko'; this.t = 0; if (this.koAt < 0 || this.koAt < this.buf.length - 5) this.koAt = this.buf.length; hud.banner(e.r.how === 'Hakamlar qarori' || e.r.how === 'Durang' ? 'JANG TUGADI' : e.r.how.toUpperCase(), e.r.how === 'Hakamlar qarori' || e.r.how === 'Durang' ? '' : e.r.detail, 2.4); arena.setScreen(e.r.winner === null ? 'DURANG' : last(e.r.winner ? this.o.b : this.o.a).toUpperCase(), e.r.how.toUpperCase()); break; }

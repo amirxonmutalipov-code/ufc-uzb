@@ -30,7 +30,15 @@ export class Match {
     const standing = o.state === 'stand' || o.state === 'shoot' || o.state === 'sprawl';
     if (h.zone === 'head' && !h.blocked) {
       const thr = thr2(o); if (o.daze > thr * 0.62 && o.rocked <= 0 && h.dmg > 3 && standing) { o.rocked = 1.35; h.by.gain(18); if (o.daze < thr) { this.msg("GANGIB QOLDI!", h.by, true); this.ev.push({ t: 'rock', a: o }); } }
-      if (standing && o.daze > thr && h.dmg > 3.5) { const clean = (this.total > 45 || this.rng.chance(0.12)) && (o.head < 66 || h.by.fireHit && o.head < 78) && h.dmg > 8 - (100 - o.head) * 0.04 && this.rng.chance(0.30 + h.dmg * 0.012 + (72 - o.head) * 0.008); this.knock(h, clean || o.head <= 4 || o.knock >= 4); return; }
+      // IDEAL zarba: juda kuchli, juda tez va toza (kontr yoki jo'shqinlik zarbasi bo'lsa yana yaxshi). Nokaut faqat shundan keladi.
+      const ideal = h.dmg >= 10.5 && h.speed >= 14.2 && (h.counter || h.by.fireHit || h.speed >= 16.5 || h.dmg >= 13) && this.total > 50;
+      if (standing && ideal && (o.daze > thr * 0.95 || o.head < 38 || (h.counter && h.dmg >= 13 && o.head < 70))) { this.msg('IDEAL ZARBA!', h.by, true); this.knock(h, true); return; }
+      if (standing && ideal && o.daze > thr * 0.5 && this.rng.chance(0.18)) { this.knock(h, false); return; } // yangi raqibni ideal zarba ham ko'pincha faqat yiqitadi
+      if (standing && o.daze > thr && h.dmg > 3.5) {
+        // oddiy zarba yiqitmaydi: faqat og'ir zarba nokdaun qiladi, qolgani gangitadi
+        if (h.dmg >= 8.5 && this.rng.chance(0.14)) { this.knock(h, o.head <= 4 || o.knock >= 3); return; }
+        o.rocked = Math.max(o.rocked, 0.9);
+      }
       if (!standing && this.g && o.daze > thr * 1.25 && (o.stun = 0.5, this.rng.chance(0.18))) { this.end(h.by, 'KO', "Yerdagi zarbalar"); return; }
     } else if (h.zone === 'body' && !h.blocked && standing) { const thr = 40 + o.body * 0.18; if (o.bodyDaze > thr && h.dmg > 4.5) { o.bodyDaze = 0; this.knock(h, o.body < 12 && this.rng.chance(0.5), true); return; } }
     else if (h.zone === 'leg' && standing && o.legs < 24 && !h.blocked && this.rng.chance(0.22)) { o.legs = Math.max(0, o.legs - 4); this.knock(h, o.legs < 8 && this.rng.chance(0.5), false, true); return; }
